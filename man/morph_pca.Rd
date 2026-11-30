@@ -79,7 +79,7 @@ PCA only on the requested block(s), individually.
 }
 
 For each trait block, rows with missing values in the relevant columns are
-removed via \code{\link[stats:na.omit]{stats::na.omit()}} prior to fitting the PCA. Blocks with fewer
+removed via \code{\link[stats:na.fail]{stats::na.omit()}} prior to fitting the PCA. Blocks with fewer
 than 3 specimens or fewer than 2 traits after this filtering step are
 skipped with a warning.
 

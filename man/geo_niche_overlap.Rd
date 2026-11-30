@@ -2,16 +2,17 @@
 % Please edit documentation in R/geo_niche_overlap.R
 \name{geo_niche_overlap}
 \alias{geo_niche_overlap}
-\title{Pairwise niche overlap between taxa in a combined environmental space}
+\title{Pairwise niche overlap between taxa, separately for climate and edaphic variables}
 \usage{
 geo_niche_overlap(
   geodata,
-  var_threshold = 0.95,
+  blocks = c("climate", "edaphic"),
   cor_cutoff = 0.8,
   grid_size = 100,
   iterations = 1000,
   alpha = 0.05,
   min_occ = 3,
+  buffer_km = 1000,
   n_cores = 1,
   seed = 123,
   save = TRUE,
@@ -23,13 +24,13 @@ geo_niche_overlap(
 \item{geodata}{Data frame returned by \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}, carrying the
 \code{"env_cols"} attribute.}
 
-\item{var_threshold}{Numeric between 0 and 1. Cumulative variance threshold
-displayed on the scree plot and used in the progress message on the number
-of axes. Default is \code{0.95}.}
+\item{blocks}{Character vector, one or both of \code{"climate"} and \code{"edaphic"}.
+Each block is analysed separately, with its own PCA and background space.
+Default is both.}
 
 \item{cor_cutoff}{Numeric between 0 and 1. Environmental variables with
-pairwise absolute correlation above this value are removed. Default is
-\code{0.8}.}
+pairwise absolute correlation above this value in the background are
+removed. Use \code{1} to keep all variables. Default is \code{0.8}.}
 
 \item{grid_size}{Integer. Resolution (number of cells per axis) of the
 environmental density grid. Default is \code{100}.}
@@ -43,12 +44,16 @@ similarity tests. Default is \code{1000}.}
 \item{min_occ}{Integer. Minimum number of records per taxon required for a
 pair to be analysed. Default is \code{3}.}
 
+\item{buffer_km}{Numeric. Distance, in km, by which the minimum convex
+polygon of each taxon is buffered to define the calibration area. Default is
+\code{1000}.}
+
 \item{n_cores}{Integer. Number of cores used by \pkg{ecospat} for the
 permutation tests. Default is \code{1}.}
 
-\item{seed}{Integer or \code{NULL}. Random seed set before each pair's
-permutation tests. Default is \code{123}. If \code{NULL}, the random state is left
-untouched.}
+\item{seed}{Integer or \code{NULL}. Random seed set before the background
+sampling of each block and before each pair's permutation tests. Default is
+\code{123}. If \code{NULL}, the random state is left untouched.}
 
 \item{save}{Logical. If \code{TRUE} (default), figures and tables are written to
 disk. If \code{FALSE}, nothing is saved and results are only returned.}
@@ -62,17 +67,22 @@ including the variables removed, the PCA summary and, for each pair, the
 overlap statistics.}
 }
 \value{
-Invisibly, a named list with the elements:
+Invisibly, a named list with one element per analysed block (\code{climate}
+and/or \code{edaphic}), each a list with the elements:
 \describe{
 \item{\code{results}}{A data frame with one row per analysed pair:
 \code{taxon1}, \code{taxon2}, \code{n1}, \code{n2} (records), \code{schoener_D}, \code{equiv_p},
-\code{equiv_sig}, \code{equiv_null_mean}, \code{equiv_null_q025}, \code{equiv_null_q975},
-\code{similarity_p}, \code{similarity_sig}, \code{sim_null_mean}, \code{n_permutations},
+\code{equiv_sig} (\code{TRUE} when niche equivalency is rejected),
+\code{equiv_null_mean}, \code{equiv_null_q025}, \code{equiv_null_q975},
+\code{similarity_p_1to2}, \code{similarity_sig_1to2}, \code{sim_null_mean_1to2},
+\code{similarity_p_2to1}, \code{similarity_sig_2to1}, \code{sim_null_mean_2to1}
+(\code{TRUE} when the niches are more similar than random, in that direction),
+\code{n_permutations},
 \code{expansion}, \code{stability}, \code{unfilling}, plus \code{PC1_variance},
 \code{PC2_variance}, \code{n_variables} and \code{variables_used}.}
 \item{\code{D_matrix}}{Symmetric matrix of Schoener's D between taxa (\code{NA} on
 the diagonal and for pairs not analysed).}
-\item{\code{pca}}{The \code{\link[stats:prcomp]{stats::prcomp()}} object of the combined PCA.}
+\item{\code{pca}}{The \code{\link[stats:prcomp]{stats::prcomp()}} object of the block's background PCA.}
 \item{\code{variables}}{Character vector of the environmental variables used
 in the PCA.}
 \item{\code{removed_variables}}{Character vector of the variables removed for
@@ -86,46 +96,51 @@ if \code{save = FALSE}.}
 }
 \description{
 Quantifies the environmental niche overlap between every pair of taxa in the
-geographical/environmental matrix produced by \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}. Climate
-variables (and, when available, edaphic variables) at the occurrence points
-are combined in a single principal component analysis (PCA), and niche
-overlap is measured in the plane of the first two axes with Schoener's D,
-following the PCA-env framework implemented in \pkg{ecospat}. For each pair,
-niche equivalency and niche similarity are tested by permutation, and niche
-dynamics indices (expansion, stability and unfilling) are computed.
-
-Environmental variables are taken automatically from the \code{"env_cols"}
-attribute of \code{geodata}, so climate-only and climate + edaphic matrices are
-both handled without further arguments.
+geographical/environmental matrix produced by \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}.
+Climate variables and edaphic variables (when available) are analysed
+separately. For each block, the environmental space is defined by a
+principal component analysis (PCA) fitted to the environment available in
+the combined calibration area of all taxa (the union of each taxon's minimum
+convex polygon, buffered by \code{buffer_km}). Occurrence records are projected
+onto this PCA, and niche overlap is measured in the plane of the first two
+axes with Schoener's D, following the PCA-env framework implemented in
+\pkg{ecospat}. For each pair, niche equivalency and niche similarity are
+tested by permutation, and niche dynamics indices (expansion, stability and
+unfilling) are computed.
 }
 \details{
 \strong{Input.} \code{geodata} must be the data frame returned by
 \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}, carrying the \code{"env_cols"} attribute. It must contain
-the column \code{taxon} and the environmental columns listed in
-\code{attr(geodata, "env_cols")}. The climate block (\code{"clim"}, which includes
-\code{"elevation"}) is always used; the edaphic block (\code{"edaphic"}) is added when
-present. All taxa in \code{geodata} are compared; to restrict the analysis, use
+the columns \code{taxon}, \code{decimalLatitude} and \code{decimalLongitude} (WGS84), and
+the environmental columns listed in \code{attr(geodata, "env_cols")}. The raster
+layers used to sample the background are taken from the attributes
+\code{"clim_stack"} (climate block) and \code{"soil_stack"} (edaphic block) that
+\code{\link[=geo_matrix_setting]{geo_matrix_setting()}} attaches, so the same rasters are used for the
+occurrence values and for the background. The climate block (\code{"clim"}, which includes \code{"elevation"}) and the edaphic
+block (\code{"edaphic"}) are analysed separately, as selected with \code{blocks}. All
+taxa in \code{geodata} are compared; to restrict the analysis, use
 \code{species_selected} in \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}.
 
-\strong{Environmental space.} The workflow is:
+\strong{Environmental space.} The calibration area is built once: a minimum
+convex polygon is drawn around the records of each taxon, buffered by
+\code{buffer_km}, and all polygons are united. The same area is used for all
+taxa and both blocks. For each block, 10,000 random cells are drawn from
+the block's raster stack inside this area and form the background. Then:
 \enumerate{
-\item Environmental variables are converted to numeric and records with
-any missing value are removed (at least 20 complete records are
-required).
-\item Variables with zero variance are dropped.
-\item Highly collinear variables (|r| > \code{cor_cutoff}) are removed with
-\code{\link[caret:findCorrelation]{caret::findCorrelation()}}. The variables removed are documented in
-\code{Removed_correlated_variables.xlsx}.
-\item A single PCA (centred and scaled) is fitted to the remaining
-variables. The pooled records of all taxa define the environmental space
-("background") in which every pairwise comparison is made, so overlap
-values are comparable across pairs.
+\item Variables with zero variance in the background are dropped.
+\item Highly collinear variables (|r| > \code{cor_cutoff}) are removed from the
+background with \code{\link[caret:findCorrelation]{caret::findCorrelation()}}. The variables removed are
+documented in \code{Removed_correlated_variables.xlsx}. With
+\code{cor_cutoff = 1} no variable is removed for collinearity.
+\item A PCA (centred and scaled) is fitted to the background.
+\item The occurrence records (with complete data for the block) are
+projected onto the background PCA. Records that fall outside the range of
+the background scores are dropped with a warning (at least 20 background
+cells are required).
 }
 
-The niche analyses use the first two principal components (PC1 and PC2).
-\code{var_threshold} does not change which axes are used: it defines the
-cumulative-variance line on the scree plot and the number of axes reported
-in the progress messages as needed to reach that threshold.
+The niche analyses use the first two principal components (PC1 and PC2),
+because the \pkg{ecospat} density grids are two-dimensional.
 
 \strong{Niche overlap.} For every pair of taxa with at least \code{min_occ}
 records each, an occurrence density grid of \code{grid_size} x \code{grid_size} cells
@@ -137,11 +152,16 @@ overlap, to 1, identical niches); and the following are estimated with
 \itemize{
 \item the \emph{equivalency test}
 (\code{\link[ecospat:ecospat.niche.equivalency.test]{ecospat::ecospat.niche.equivalency.test()}}), which asks whether the
-niches of the two taxa are identical;
+niches of the two taxa are identical. It is run with the alternative
+hypothesis of niche divergence (observed D lower than the null), so a
+small p-value rejects niche equivalency;
 \item the \emph{similarity test}
 (\code{\link[ecospat:ecospat.niche.similarity.test]{ecospat::ecospat.niche.similarity.test()}}, \code{rand.type = 2}), which asks
-whether the niches are more (or less) similar than expected by chance
-given the environmental space available.
+whether the niches are more similar than expected by chance given the
+environment available in the calibration area (alternative hypothesis of
+niche conservatism). The test is asymmetric, because only the second
+niche is shifted, so it is run in both directions
+(taxon1 -> taxon2 and taxon2 -> taxon1).
 }
 
 Niche dynamics indices are computed with
@@ -149,39 +169,42 @@ Niche dynamics indices are computed with
 \code{stability} and \code{unfilling}, taken from the weighted index
 (\code{dynamic.index.w}). Tests are significant when p < \code{alpha}. Fewer than 999
 permutations triggers a warning, as they are generally discouraged for
-publication. #' The random seed (\code{seed}) is set at the start of each pair for
-reproducibility. Permutation results obtained in parallel
-(\code{n_cores > 1}) are not guaranteed to be reproducible, because the seed
-is not propagated to the workers; use \code{n_cores = 1} for exact
-reproducibility.
+publication. The random seed (\code{seed}) is set at the start of each block
+(background sampling) and of each pair (permutations) for reproducibility.
+Permutation results obtained in parallel (\code{n_cores > 1}) are not guaranteed
+to be reproducible, because the seed is not propagated to the workers; use
+\code{n_cores = 1} for exact reproducibility.
 
 A pair that fails at any step produces a warning and is skipped, so one
-problematic pair does not stop the whole run.
+problematic pair does not stop the whole run. Likewise, a block that fails
+produces a warning and does not stop the other block. Taxa without any
+analysed pair are omitted from the heatmap.
 
 \strong{Output.} When \code{save = TRUE}, files are written to a dated sub-folder
-of \code{"Figs_NicheOverlap"} in the working directory (for example
-\code{"Figs_NicheOverlap/18Sep2026"}), created if needed:
+of \code{"Figs_NicheOverlap"} in the working directory, with one folder per block
+(for example \code{"Figs_NicheOverlap/18Sep2026/climate"} and
+\code{"Figs_NicheOverlap/18Sep2026/edaphic"}), created if needed. Each block
+folder contains:
 
 \itemize{
-\item \code{EnvPCA_scree_combined}: cumulative variance
-explained by each PCA axis;
+\item \code{EnvPCA_scree_combined}: cumulative variance explained by each PCA
+axis of the background;
 \item \code{Environmental_PCA_loadings.xlsx} and
 \code{Environmental_PCA_variance.xlsx}: PC1-PC2 loadings, and variance
 explained by each axis;
 \item \code{Removed_correlated_variables.xlsx}: variables dropped for
 collinearity (only if any were dropped);
-\item \verb{NicheTest_<taxon1>vs<taxon2>}: null
-distributions of the equivalency and similarity tests against the
-observed D, for each pair;
+\item \verb{NicheTest_<taxon1>vs<taxon2>}: null distributions of the
+equivalency and similarity tests against the observed D, for each pair;
 \item \code{NicheOverlap_heatmap}: matrix of pairwise D;
-\item \code{NicheSpace_combined}: PC1-PC2 space with the
-density of all records and the occurrences of each taxon;
+\item \code{NicheSpace_combined}: PC1-PC2 space with the density of the
+background and the occurrences of each taxon;
 \item \code{NicheOverlap_all_results.xlsx}: the full results table.
 }
 
 Characters other than letters, digits, \code{.}, \verb{_} and \code{-} in taxon names are
-replaced by \verb{_} in file names. Plots (scree, null distributions, heatmap and niche space) are saved in
-the formats given by \code{file_formats}; tables are always saved as \code{.xlsx}.
+replaced by \verb{_} in file names. Plots are saved in the formats given by
+\code{file_formats}; tables are always saved as \code{.xlsx}.
 }
 \examples{
 \dontrun{
@@ -191,24 +214,15 @@ geo <- geo_matrix_setting(
   edaphic = TRUE
 )
 
-# Default run: climate + edaphic variables
+# Default run: climate and edaphic analysed separately
 nic <- geo_niche_overlap(geo)
 
-# Custom settings
-nic <- geo_niche_overlap(
-  geo,
-  var_threshold = 0.95,
-  cor_cutoff = 0.8,
-  grid_size = 100,
-  iterations = 1000,
-  alpha = 0.05,
-  min_occ = 3,
-  n_cores = 2
-)
+# Climate only, without removing correlated variables
+nic <- geo_niche_overlap(geo, blocks = "climate", cor_cutoff = 1)
 
-# Results table and matrix of Schoener's D
-nic$results
-nic$D_matrix
+# Results table and matrix of Schoener's D, per block
+nic$climate$results
+nic$edaphic$D_matrix
 
 # Quick exploratory run without saving files
 nic <- geo_niche_overlap(geo, iterations = 100, save = FALSE)

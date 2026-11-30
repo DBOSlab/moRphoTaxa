@@ -77,13 +77,13 @@ Four attributes are attached:
 (character vector of climate column names, including
 \code{"elevation"}) and, when applicable, an \code{"edaphic"} element
 (character vector of successfully extracted edaphic columns).}
-\item{\code{clim_stack}}{The \link[terra:SpatRaster]{terra::SpatRaster} of climate layers
+\item{\code{clim_stack}}{The \link[terra:SpatRaster-class]{terra::SpatRaster} of climate layers
 (\code{bio1}-\code{bio19} and \code{elevation}) used for extraction.}
-\item{\code{soil_stack}}{The \link[terra:SpatRaster]{terra::SpatRaster} of edaphic layers used
+\item{\code{soil_stack}}{The \link[terra:SpatRaster-class]{terra::SpatRaster} of edaphic layers used
 for extraction, resampled to the climate raster's resolution;
 \code{NULL} if \code{edaphic = FALSE} or no soil variable was successfully
 fetched.}
-\item{\code{pts}}{The \link[terra:SpatVector]{terra::SpatVector} of occurrence points
+\item{\code{pts}}{The \link[terra:SpatVector-class]{terra::SpatVector} of occurrence points
 (\code{"EPSG:4326"}) built from the retained records.}
 }
 }
@@ -129,7 +129,7 @@ When \code{keep_original = TRUE}, all original spreadsheet columns
 are retained before the environmental variables are appended.
 
 Climate data are fetched from WorldClim
-(\code{\link[geodata:worldclim_global]{geodata::worldclim_global()}}) at the resolution given by
+(\code{\link[geodata:worldclim]{geodata::worldclim_global()}}) at the resolution given by
 \code{wc_res}: the 19 bioclimatic variables
 (\code{bio1}-\code{bio19}) plus elevation.
 
@@ -143,7 +143,7 @@ with the WorldClim-derived elevation variable.
 
 Edaphic (soil) data are extracted only when \code{edaphic = TRUE}.
 Each variable in \code{edaphic_vars} is fetched from SoilGrids
-(\code{\link[geodata:soil_world]{geodata::soil_world()}}) at the depth given by
+(\code{\link[geodata:soil_grids]{geodata::soil_world()}}) at the depth given by
 \code{edaphic_depth}.
 
 A variable that fails to download is skipped with a warning rather

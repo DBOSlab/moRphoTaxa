@@ -91,7 +91,7 @@ traits are removed. When \code{nmds_dist = "gower"}, the Gower dissimilarity
 (\code{\link[cluster:daisy]{cluster::daisy()}}) is used, which tolerates missing values, so
 specimens with partial trait coverage are retained. For any other
 distance method, rows with any missing values are additionally removed
-via \code{\link[stats:na.omit]{stats::na.omit()}} before computing the distance matrix with
+via \code{\link[stats:na.fail]{stats::na.omit()}} before computing the distance matrix with
 \code{\link[vegan:vegdist]{vegan::vegdist()}}. Blocks with fewer than 3 remaining specimens are
 skipped with a warning.
 

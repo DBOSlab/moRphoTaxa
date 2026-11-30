@@ -2,18 +2,19 @@
 #'
 #' @description
 #' Tests how much of the morphological variation among specimens is
-#' explained by environmental variables (by default, the WorldClim
-#' bioclimatic variables) using a redundancy analysis (RDA), run separately
-#' for the vegetative, floral, and fruit trait blocks and for their
-#' combinations.
+#' explained by environmental variables using a redundancy analysis (RDA),
+#' run separately for the vegetative, floral, and fruit trait blocks and for
+#' their combinations. By default the environmental variables are the
+#' WorldClim bioclimatic variables; edaphic (soil) variables, or climate and
+#' soil together, can be analysed as well with `env_sets`.
 #'
 #' Takes the morphometric matrix produced by [morph_matrix_setting()] and
 #' the geographical/environmental matrix produced by
 #' [geo_matrix_setting()], matches specimens by their identifiers, and, for
-#' each trait block, prepares the data, fits the RDA with [vegan::rda()],
-#' tests the model with permutations, draws a biplot and a chart of the
-#' contribution of each environmental variable, and writes the results to
-#' Excel workbooks.
+#' each environmental set and each trait block, prepares the data, fits the
+#' RDA with [vegan::rda()], tests the model with permutations, draws a
+#' biplot and a chart of the contribution of each environmental variable,
+#' and writes the results to Excel workbooks.
 #'
 #' @details
 #' \strong{Matching specimens.}
@@ -34,41 +35,78 @@
 #' \code{"flofru"}, \code{"vegflofru"}). Any single block or combination
 #' can also be requested by name.
 #'
-#' \strong{Environmental variables.}
-#' If \code{env_vars = NULL} (default), all bioclimatic columns
-#' (\code{bio_1}-\code{bio_19}) recorded in the \code{"env_cols"} attribute
-#' of \code{geodata} are used; \code{"elevation"} is not included by
-#' default. Any other numeric column of \code{geodata}, such as
-#' \code{"elevation"} or a soil variable, can be used by naming it in
+#' \strong{Environmental sets.}
+#' \code{env_sets} defines which environmental variables constrain the
+#' RDA. Each set is analysed separately, for every trait block:
+#' \itemize{
+#'   \item \code{"climate"} (default): the bioclimatic columns
+#'   (\code{bio_1}-\code{bio_19}) recorded in the \code{"clim"} element of
+#'   the \code{"env_cols"} attribute of \code{geodata}; \code{"elevation"}
+#'   is not included by default;
+#'   \item \code{"edaphic"}: the soil columns recorded in the
+#'   \code{"edaphic"} element of \code{"env_cols"}. They exist only if
+#'   [geo_matrix_setting()] was run with \code{edaphic = TRUE};
+#'   \item \code{"combined"}: climate and soil variables together in one
+#'   model.
+#' }
+#' For example, \code{env_sets = c("climate", "edaphic")} runs one set of
+#' analyses with climate and another with soil. Any other numeric column of
+#' \code{geodata}, such as \code{"elevation"}, can be used by naming it in
 #' \code{env_vars}. Specimens with a missing value in any of the selected
-#' variables are dropped.
+#' variables are dropped, which can matter for soil variables, which are
+#' often missing at some points.
 #'
-#' \strong{Data preparation (repeated for each block).}
+#' \strong{Data preparation (repeated for each set and block).}
 #' \enumerate{
 #'   \item Specimens present in both matrices are kept, and specimens with
 #'   a missing environmental value or with no measured trait in the block
 #'   are dropped.
-#'   \item Traits with no observation among the retained specimens are
+#'   \item Traits with no observation are dropped.
+#'   \item Traits with more than \code{max_missing} missing values are
+#'   dropped, then specimens with more than \code{max_missing} missing
+#'   values (among the retained traits) are dropped. Filtering before
+#'   imputing prevents mostly-empty traits and specimens from being filled
+#'   in almost entirely with imputed values. After this step, roughly no more than
+#'   \code{max_missing} of the cells of a block can be imputed.
+#'   \item Traits with zero variance (or fewer than two observations) are
 #'   dropped.
-#'   \item Remaining missing trait values are replaced by the mean of the
-#'   trait among the retained specimens (mean imputation), because RDA
-#'   requires complete data. Blocks with many missing values are therefore
-#'   less reliable, and the imputed values shrink the variance of the
-#'   affected traits.
-#'   \item Traits and environmental variables with zero variance are
-#'   dropped.
-#'   \item Environmental variables are screened for collinearity: a
-#'   variable is dropped when its absolute correlation with any variable
-#'   listed after it exceeds \code{env_cor_threshold}.
+#'   \item Environmental variables with zero variance are dropped, and the
+#'   rest are screened for collinearity: a variable is dropped when its
+#'   absolute correlation with any variable listed after it exceeds
+#'   \code{env_cor_threshold}.
+#'   \item Remaining missing trait values are imputed, because RDA
+#'   requires complete data, using the method given in \code{impute}. The
+#'   percentage of imputed cells is reported.
 #'   \item If \code{scale_data = TRUE}, traits and environmental variables
 #'   are standardized (mean 0, variance 1).
 #' }
 #' A block is skipped, with a warning, when fewer than 10 specimens, fewer
 #' than 2 traits, or fewer than 2 environmental variables remain (two
-#' constrained axes are needed for the biplot), or when the number of
-#' environmental variables is not smaller than the number of specimens
-#' minus one, in which case the model has no residual degrees of freedom.
-#' Reduce \code{env_vars} or use a larger sample in that case.
+#' constrained axes are needed for the biplot), when the imputed fraction
+#' or when the number of environmental variables
+#' is not smaller than the number of specimens minus one, in which case the
+#' model has no residual degrees of freedom. Reduce \code{env_vars} or use a
+#' larger sample in that case.
+#'
+#' \strong{Imputation.}
+#' \itemize{
+#'   \item \code{"pca"} (default): regularized iterative PCA imputation
+#'   ([missMDA::imputePCA()]), with the number of components chosen by
+#'   cross-validation ([missMDA::estim_ncpPCA()]). It uses the correlation
+#'   structure among traits, so it is much less distorting than mean
+#'   imputation when many values are missing. If it fails (for example, too
+#'   few data), a warning is issued and mean imputation is used for that
+#'   block. Imputed values can fall slightly outside the observed range.
+#'   \item \code{"mean"}: overall trait mean. Shrinks the variance of
+#'   affected traits, attenuates correlations among traits, and pulls
+#'   imputed specimens toward the centroid. Reasonable only when little is
+#'   missing.
+#' }
+#' Any single imputation treats imputed values as observed data, so the
+#' permutation p-values are somewhat optimistic when much is imputed. Blocks
+#' with a high percentage of imputed cells (see \code{pct_imputed} in the
+#' outputs) should be interpreted cautiously, and combined blocks (e.g.
+#' \code{"vegflofru"}) accumulate missing values.
 #'
 #' \strong{Model and tests.}
 #' The model is \code{rda(traits ~ ., data = environment)}. The overall
@@ -94,18 +132,21 @@
 #' scores are not plotted but are saved in the Excel workbook.
 #'
 #' \strong{Outputs.}
-#' The following files are written to a dated subfolder
-#' (\code{format(Sys.time(), "\%d\%b\%Y")}) inside \code{"Figs_RDA"}. The
-#' dated subfolder means repeated runs do not overwrite each other.
+#' Files are written to a dated folder
+#' (\code{format(Sys.time(), "\%d\%b\%Y")}) inside \code{"Figs_RDA"}, with
+#' one subfolder per environmental set (\code{"climate"}, \code{"edaphic"},
+#' \code{"combined"}). The dated folder means repeated runs do not overwrite
+#' each other. Inside each set subfolder:
 #' \itemize{
 #'   \item \code{RDA_biplot_<block>.<ext>}: biplot;
 #'   \item \code{RDA_terms_<block>.<ext>}: F statistic of each
 #'   environmental variable, coloured by significance (p < 0.05);
 #'   \item \code{RDA_<block>.xlsx}: one workbook per block, with sheets
 #'   \code{summary}, \code{by_term}, \code{env_scores}, and
-#'   \code{sp_scores};
-#'   \item \code{RDA_summary.xlsx}: one row per block.
+#'   \code{sp_scores}.
 #' }
+#' In the dated folder, \code{RDA_summary.xlsx} has one row per
+#' environmental set and block.
 #'
 #' @param analysis_data A data frame produced by [morph_matrix_setting()],
 #' with specimen identifiers as row names, a \code{"taxon"} column, and the
@@ -123,9 +164,26 @@
 #' \code{"vegflofru"}, restricted to the blocks available in
 #' \code{analysis_data}. Unavailable names are ignored with a warning.
 #'
-#' @param env_vars Character vector of column names of \code{geodata} to use
-#' as environmental variables. If \code{NULL} (default), all bioclimatic
-#' variables (\code{bio_1}-\code{bio_19}) are used.
+#' @param env_sets Character vector of environmental sets to analyze, one or
+#' more of \code{"climate"}, \code{"edaphic"}, and \code{"combined"}. Default
+#' is \code{"climate"}. \code{"edaphic"} and \code{"combined"} require a
+#' \code{geodata} built with \code{geo_matrix_setting(edaphic = TRUE)}.
+#'
+#' @param env_vars Optional choice of environmental variables. \code{NULL}
+#' (default) selects them automatically for each set in \code{env_sets} (see
+#' Details). A character vector of column names of \code{geodata} can be
+#' given when a single set is requested. To choose variables for several
+#' sets, give a named list, for example
+#' \code{list(climate = c("bio_1", "bio_12"), edaphic = c("clay", "phh2o"))};
+#' sets missing from the list use the automatic selection.
+#'
+#' @param impute Character. Method used to fill the remaining missing trait
+#' values: \code{"pca"} (default) or \code{"mean"}. See Details.
+#'
+#' @param max_missing Numeric between \code{0} and \code{1}. Traits and
+#' specimens with a larger fraction of missing values are dropped before
+#' imputation, so no more than this fraction of a block is imputed. Default
+#' is \code{0.4}. Use \code{1} to disable.
 #'
 #' @param permutations Integer. Number of permutations used in the
 #' significance tests. Default is \code{999}.
@@ -142,26 +200,28 @@
 #' is \code{c("pdf", "jpg")}.
 #'
 #' @param verbose Logical. If \code{TRUE} (default), prints progress
-#' messages and, for each block, the number of specimens, traits, and
-#' environmental variables, the collinear variables dropped, and the
-#' variance explained.
+#' messages and, for each set and block, the number of specimens, traits, and
+#' environmental variables, the filtering and imputation applied, the
+#' collinear variables dropped, and the variance explained.
 #'
 #' @return
 #' A list, returned invisibly, with the elements:
 #' \describe{
-#'   \item{\code{results}}{A data frame with one row per analyzed block and
-#'   the columns \code{block}, \code{n} (specimens), \code{n_traits},
-#'   \code{n_env}, \code{constrained_var} (percentage of constrained
-#'   variance), \code{adj_r2} (adjusted R-squared), and \code{p_value}
-#'   (overall permutation test), or \code{NULL} if no block was analyzed.}
-#'   \item{\code{models}}{A named list of the [vegan::rda()] models, one per
-#'   analyzed block.}
-#'   \item{\code{plots}}{A named list, one element per analyzed block, each
-#'   a list with the [ggplot2::ggplot()] objects \code{biplot} and
-#'   \code{terms} (\code{NULL} if the tests for individual variables
-#'   failed).}
-#'   \item{\code{output_dir}}{Path of the folder where the outputs were
-#'   saved.}
+#'   \item{\code{results}}{A data frame with one row per analyzed set and
+#'   block and the columns \code{env_set}, \code{block}, \code{n}
+#'   (specimens), \code{n_traits}, \code{n_env}, \code{pct_imputed}
+#'   (percentage of imputed trait values), \code{impute} (method used),
+#'   \code{constrained_var} (percentage of constrained variance),
+#'   \code{adj_r2} (adjusted R-squared), and \code{p_value} (overall
+#'   permutation test), or \code{NULL} if no block was analyzed.}
+#'   \item{\code{models}}{A list by environmental set, each a named list of
+#'   the [vegan::rda()] models, one per analyzed block.}
+#'   \item{\code{plots}}{A list by environmental set, each a named list with
+#'   one element per analyzed block, itself a list with the
+#'   [ggplot2::ggplot()] objects \code{biplot} and \code{terms}
+#'   (\code{NULL} if the tests for individual variables failed).}
+#'   \item{\code{output_dir}}{Path of the dated folder where the outputs
+#'   were saved.}
 #' }
 #' The function is also called for its side effects: figures and Excel
 #' workbooks are written to \code{output_dir}.
@@ -172,11 +232,10 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Both matrices must be built from the same specimens
 #' geo <- geo_matrix_setting(
 #'   xlsx_path = "specimen_data.xlsx",
 #'   taxon_col = "species",
-#'   edaphic = FALSE
+#'   edaphic = TRUE
 #' )
 #'
 #' morph <- morph_matrix_setting(
@@ -188,26 +247,30 @@
 #'   fru_first = "fruit_stipe_length/FRSTlng"
 #' )
 #'
-#' # Every block and block combination, all bioclimatic variables
+#' # Defaults: PCA imputation, filtering of sparse traits and specimens
 #' set.seed(123)
 #' res <- geo_morph_rda(analysis_data = morph, geodata = geo)
 #' res$results
 #'
-#' # Floral traits only, with a chosen set of environmental variables
+#' # Stricter filtering
+#' res <- geo_morph_rda(analysis_data = morph, geodata = geo, max_missing = 0.2)
+#'
+#' # Climate and edaphic analyses, each run separately
 #' res <- geo_morph_rda(
 #'   analysis_data = morph,
 #'   geodata = geo,
-#'   blocks = "flo",
-#'   env_vars = c("bio_1", "bio_4", "bio_12", "bio_15", "elevation")
+#'   env_sets = c("climate", "edaphic")
 #' )
 #'
-#' # Stricter collinearity filter, no standardization, PDF only
+#' # Different variables for each set
 #' res <- geo_morph_rda(
 #'   analysis_data = morph,
 #'   geodata = geo,
-#'   env_cor_threshold = 0.8,
-#'   scale_data = FALSE,
-#'   file_formats = "pdf"
+#'   env_sets = c("climate", "edaphic"),
+#'   env_vars = list(
+#'     climate = c("bio_1", "bio_4", "bio_12", "bio_15", "elevation"),
+#'     edaphic = c("clay", "phh2o", "nitrogen")
+#'   )
 #' )
 #' }
 #'
@@ -228,7 +291,10 @@
 geo_morph_rda <- function(analysis_data,
                           geodata,
                           blocks = "all",
+                          env_sets = "climate",
                           env_vars = NULL,
+                          impute = c("pca", "mean"),
+                          max_missing = 0.4,
                           permutations = 999,
                           scale_data = TRUE,
                           env_cor_threshold = 0.95,
@@ -238,61 +304,105 @@ geo_morph_rda <- function(analysis_data,
 # ---- Validate input -------------------------------------------------------
 
 if (!is.data.frame(analysis_data)) {
-  stop("`analysis_data` must be a data frame, typically the output of morph_matrix_setting().")
+stop("`analysis_data` must be a data frame, typically the output of morph_matrix_setting().")
 }
 
 if (!is.data.frame(geodata)) {
-  stop("`geodata` must be a data frame, typically the output of geo_matrix_setting().")
+stop("`geodata` must be a data frame, typically the output of geo_matrix_setting().")
 }
 
 if (!"taxon" %in% names(analysis_data)) {
-  stop("`analysis_data` must contain a \"taxon\" column.")
+stop("`analysis_data` must contain a \"taxon\" column.")
 }
 
 base_cols <- attr(analysis_data, "base_cols")
 
 if (is.null(base_cols) || length(base_cols) == 0L) {
-  stop(
-    "`analysis_data` has no \"base_cols\" attribute. ",
-    "Pass the data frame returned by morph_matrix_setting() unchanged."
-  )
+stop(
+"`analysis_data` has no \"base_cols\" attribute. ",
+"Pass the data frame returned by morph_matrix_setting() unchanged."
+)
 }
 
 if (!is.character(blocks) || length(blocks) < 1L) {
-  stop("`blocks` must be a character vector with at least one block name.")
+stop("`blocks` must be a character vector with at least one block name.")
 }
 
-if (!is.null(env_vars) && (!is.character(env_vars) || length(env_vars) < 1L)) {
-  stop("`env_vars` must be NULL or a character vector with at least one column name.")
+if (!is.character(env_sets) || length(env_sets) < 1L) {
+stop("`env_sets` must be a character vector with at least one set name.")
 }
+
+env_sets <- unique(match.arg(
+env_sets,
+choices = c("climate", "edaphic", "combined"),
+several.ok = TRUE
+))
+
+if (!is.null(env_vars)) {
+env_vars_chr <- is.character(env_vars) && length(env_vars) >= 1L
+env_vars_lst <- is.list(env_vars) && length(env_vars) >= 1L &&
+!is.null(names(env_vars)) &&
+all(names(env_vars) %in% c("climate", "edaphic", "combined")) &&
+all(vapply(env_vars, is.character, logical(1)))
+
+if (!env_vars_chr && !env_vars_lst) {
+stop(
+  "`env_vars` must be NULL, a character vector of column names, or a ",
+  "named list of character vectors (names: \"climate\", \"edaphic\", ",
+  "\"combined\")."
+)
+}
+
+if (env_vars_chr && length(env_sets) > 1L) {
+stop(
+  "A character vector in `env_vars` can only be used with a single set ",
+  "in `env_sets`. For several sets, use a named list, e.g. ",
+  "list(climate = c(...), edaphic = c(...))."
+)
+}
+}
+
+impute <- match.arg(impute)
+
+if (impute == "pca" && !requireNamespace("missMDA", quietly = TRUE)) {
+stop(
+"Package 'missMDA' is required for impute = \"pca\". ",
+"Install it with install.packages(\"missMDA\"), or use ",
+"impute = \"mean\"."
+)
+}
+
+check_frac <- function(x, name) {
+if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < 0 || x > 1) {
+stop("`", name, "` must be a single number between 0 and 1.")
+}
+}
+check_frac(max_missing, "max_missing")
 
 if (!is.numeric(permutations) || length(permutations) != 1L ||
-    is.na(permutations) || permutations < 1 ||
-    permutations != round(permutations)) {
-  stop("`permutations` must be a single positive integer.")
+is.na(permutations) || permutations < 1 ||
+permutations != round(permutations)) {
+stop("`permutations` must be a single positive integer.")
 }
 
 if (!is.logical(scale_data) || length(scale_data) != 1L || is.na(scale_data)) {
-  stop("`scale_data` must be TRUE or FALSE.")
+stop("`scale_data` must be TRUE or FALSE.")
 }
 
-if (!is.numeric(env_cor_threshold) || length(env_cor_threshold) != 1L ||
-    is.na(env_cor_threshold) || env_cor_threshold < 0 || env_cor_threshold > 1) {
-  stop("`env_cor_threshold` must be a single number between 0 and 1.")
-}
+check_frac(env_cor_threshold, "env_cor_threshold")
 
 if (!is.character(file_formats) || length(file_formats) < 1L) {
-  stop("`file_formats` must be a character vector with at least one format.")
+stop("`file_formats` must be a character vector with at least one format.")
 }
 
 file_formats <- match.arg(
-  file_formats,
-  choices = c("pdf", "jpg"),
-  several.ok = TRUE
+file_formats,
+choices = c("pdf", "jpg"),
+several.ok = TRUE
 )
 
 if (!is.logical(verbose) || length(verbose) != 1L) {
-  stop("`verbose` must be TRUE or FALSE.")
+stop("`verbose` must be TRUE or FALSE.")
 }
 
 # ---- Resolve blocks -------------------------------------------------------
@@ -301,73 +411,101 @@ if (!is.logical(verbose) || length(verbose) != 1L) {
 avail <- intersect(c("veg", "flo", "fru"), names(base_cols))
 
 if (length(avail) == 0L) {
-  stop("`base_cols` contains none of the blocks \"veg\", \"flo\", or \"fru\".")
+stop("`base_cols` contains none of the blocks \"veg\", \"flo\", or \"fru\".")
 }
 
 all_blocks <- base_cols[avail]
 
 # Every combination of two or more available blocks (vegflo, vegfru, ...)
 if (length(avail) >= 2L) {
-  for (k in 2:length(avail)) {
-    for (cmb in utils::combn(avail, k, simplify = FALSE)) {
-      all_blocks[[paste(cmb, collapse = "")]] <-
-        unlist(base_cols[cmb], use.names = FALSE)
-    }
-  }
+for (k in 2:length(avail)) {
+for (cmb in utils::combn(avail, k, simplify = FALSE)) {
+  all_blocks[[paste(cmb, collapse = "")]] <-
+    unlist(base_cols[cmb], use.names = FALSE)
+}
+}
 }
 
 if ("all" %in% blocks) {
-  run_blocks <- all_blocks
+run_blocks <- all_blocks
 } else {
-  requested <- intersect(blocks, names(all_blocks))
-  invalid   <- setdiff(blocks, names(all_blocks))
+requested <- intersect(blocks, names(all_blocks))
+invalid   <- setdiff(blocks, names(all_blocks))
 
-  if (length(requested) == 0L) {
-    stop(
-      "No valid blocks in `blocks`. Use \"all\" or any of: ",
-      paste(names(all_blocks), collapse = ", ")
-    )
-  }
-  if (length(invalid) > 0L) {
-    warning("Ignoring unavailable blocks: ", paste(invalid, collapse = ", "))
-  }
-  run_blocks <- all_blocks[requested]
+if (length(requested) == 0L) {
+stop(
+  "No valid blocks in `blocks`. Use \"all\" or any of: ",
+  paste(names(all_blocks), collapse = ", ")
+)
+}
+if (length(invalid) > 0L) {
+warning("Ignoring unavailable blocks: ", paste(invalid, collapse = ", "))
+}
+run_blocks <- all_blocks[requested]
 }
 
-# ---- Resolve environmental variables --------------------------------------
+# ---- Resolve environmental variables of each set ---------------------------
 
-if (is.null(env_vars)) {
-  env_cols <- attr(geodata, "env_cols")
+env_cols <- attr(geodata, "env_cols")
 
-  if (is.null(env_cols) || is.null(env_cols$clim)) {
-    stop(
-      "`geodata` has no \"env_cols\" attribute with a \"clim\" element. ",
-      "Pass the data frame returned by geo_matrix_setting() unchanged, ",
-      "or set `env_vars` manually."
-    )
-  }
-
-  env_vars <- setdiff(env_cols$clim, "elevation")
-
-  if (length(env_vars) == 0L) {
-    stop("No bioclimatic columns found in `geodata`. Set `env_vars` manually.")
-  }
-
-  if (verbose) {
-    message(
-      "  Auto-selected ", length(env_vars), " bioclimatic variables: ",
-      paste(env_vars, collapse = ", ")
-    )
-  }
+auto_env_vars <- function(set) {
+if (is.null(env_cols) || is.null(env_cols$clim)) {
+stop(
+  "`geodata` has no \"env_cols\" attribute with a \"clim\" element. ",
+  "Pass the data frame returned by geo_matrix_setting() unchanged, ",
+  "or set `env_vars` manually."
+)
 }
 
-missing_env <- setdiff(env_vars, names(geodata))
+clim <- setdiff(env_cols$clim, "elevation")
+soil <- env_cols$edaphic
+
+if (set != "climate" && length(soil) == 0L) {
+stop(
+  "`geodata` has no edaphic variables, needed for env_sets = \"", set,
+  "\". Build it with geo_matrix_setting(edaphic = TRUE), or set ",
+  "`env_vars` manually."
+)
+}
+
+vars <- switch(set, climate = clim, edaphic = soil, combined = c(clim, soil))
+
+if (length(vars) == 0L) {
+stop("No environmental columns found in `geodata` for the \"", set,
+     "\" set. Set `env_vars` manually.")
+}
+
+vars
+}
+
+set_vars <- list()
+
+for (set_name in env_sets) {
+vars <- if (is.character(env_vars)) {
+env_vars
+} else if (is.list(env_vars) && set_name %in% names(env_vars)) {
+env_vars[[set_name]]
+} else {
+auto <- auto_env_vars(set_name)
+if (verbose) {
+  message(
+    "  Auto-selected ", length(auto), " variables for the ", set_name,
+    " set: ", paste(auto, collapse = ", ")
+  )
+}
+auto
+}
+
+missing_env <- setdiff(vars, names(geodata))
 
 if (length(missing_env) > 0L) {
-  stop(
-    "Environmental variable(s) not found in `geodata`: ",
-    paste(missing_env, collapse = ", ")
-  )
+stop(
+  "Environmental variable(s) not found in `geodata` (", set_name,
+  " set): ", paste(missing_env, collapse = ", ")
+)
+}
+
+set_vars[[set_name]] <- vars
 }
 
 # ---- Match specimens ------------------------------------------------------
@@ -375,50 +513,65 @@ if (length(missing_env) > 0L) {
 common_ids <- intersect(rownames(analysis_data), rownames(geodata))
 
 if (length(common_ids) == 0L) {
-  stop(
-    "No specimen identifiers are shared by `analysis_data` and `geodata`. ",
-    "Both must be built from the same specimens (row names are the specimen IDs)."
-  )
+stop(
+"No specimen identifiers are shared by `analysis_data` and `geodata`. ",
+"Both must be built from the same specimens (row names are the specimen IDs)."
+)
 }
 
 taxon_vec <- stats::setNames(
-  as.character(analysis_data$taxon),
-  rownames(analysis_data)
+as.character(analysis_data$taxon),
+rownames(analysis_data)
 )
 taxon_colors <- attr(analysis_data, "taxon_colors")
 
 # ---- Output folder ----------------------------------------------------------
 
-output_dir <- file.path("Figs_RDA", format(Sys.time(), "%d%b%Y"))
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+output_root <- file.path("Figs_RDA", format(Sys.time(), "%d%b%Y"))
 
 if (verbose) {
-  message("Running Redundancy Analysis (RDA)...")
-  message("  Blocks to run: ", paste(names(run_blocks), collapse = ", "))
+message("Running Redundancy Analysis (RDA)...")
+message("  Environmental sets: ", paste(env_sets, collapse = ", "))
+message("  Blocks to run: ", paste(names(run_blocks), collapse = ", "))
+message("  Imputation: ", impute, " | max missing: ", max_missing)
 }
 
-# ---- Run each block -----------------------------------------------------------
+# ---- Run each environmental set and block --------------------------------------
 
 results_list <- list()
 models <- list()
 plots <- list()
 
+for (set_name in env_sets) {
+
+env_vars_set <- set_vars[[set_name]]
+
+output_dir <- file.path(output_root, set_name)
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+models[[set_name]] <- list()
+plots[[set_name]] <- list()
+
+if (verbose) {
+message("\n=== Environmental set: ", set_name, " ===")
+}
+
 for (block_name in names(run_blocks)) {
 
 if (verbose) {
-  message("\n  --- Block: ", block_name, " ---")
+  message("\n  --- Block: ", block_name, " (", set_name, ") ---")
 }
 
 valid_cols <- intersect(run_blocks[[block_name]], names(analysis_data))
 valid_cols <- valid_cols[vapply(analysis_data[valid_cols], is.numeric, logical(1))]
 
 if (length(valid_cols) == 0L) {
-  warning("Skipping '", block_name, "': no valid columns.")
+  warning("Skipping '", block_name, "' (", set_name, "): no valid columns.")
   next
 }
 
 block_data <- analysis_data[common_ids, valid_cols, drop = FALSE]
-env_data <- geodata[common_ids, env_vars, drop = FALSE]
+env_data <- geodata[common_ids, env_vars_set, drop = FALSE]
 env_data[] <- lapply(env_data, as.numeric)
 
 # Drop specimens with missing env or no morphological observation
@@ -429,19 +582,47 @@ env_data <- env_data[keep, , drop = FALSE]
 # Drop traits with no observation
 block_data <- block_data[, colSums(!is.na(block_data)) > 0, drop = FALSE]
 
-# Impute column means for the remaining morphological NAs
-block_data[] <- lapply(block_data, function(x) {
-  x[is.na(x)] <- mean(x, na.rm = TRUE)
-  x
-})
+if (verbose) {
+  message(
+    "  Before filtering: ", nrow(block_data), " specimens, ",
+    ncol(block_data), " traits, ",
+    round(100 * mean(is.na(block_data)), 1), "% missing"
+  )
+}
 
-# Drop zero-variance traits and environmental variables
+# Drop sparse traits, then sparse specimens (before imputing)
+if (ncol(block_data) > 0L) {
+  sparse_trait <- colMeans(is.na(block_data)) > max_missing
+  if (any(sparse_trait)) {
+    if (verbose) {
+      message("  Dropping ", sum(sparse_trait), " trait(s) with >",
+              round(100 * max_missing), "% missing")
+    }
+    block_data <- block_data[, !sparse_trait, drop = FALSE]
+  }
+}
+
+if (ncol(block_data) > 0L) {
+  sparse_spec <- rowMeans(is.na(block_data)) > max_missing |
+    rowSums(!is.na(block_data)) == 0
+  if (any(sparse_spec)) {
+    if (verbose) {
+      message("  Dropping ", sum(sparse_spec), " specimen(s) with >",
+              round(100 * max_missing), "% missing traits")
+    }
+    block_data <- block_data[!sparse_spec, , drop = FALSE]
+    env_data <- env_data[!sparse_spec, , drop = FALSE]
+  }
+}
+
+# Drop traits with zero variance or fewer than two observations
 nonconst_trait <- vapply(block_data, function(x) {
   v <- stats::var(x, na.rm = TRUE)
   !is.na(v) && v > 0
 }, logical(1))
 block_data <- block_data[, nonconst_trait, drop = FALSE]
 
+# Drop zero-variance environmental variables
 nonconst_env <- vapply(env_data, function(x) {
   v <- stats::var(x, na.rm = TRUE)
   !is.na(v) && v > 0
@@ -466,18 +647,30 @@ if (ncol(env_data) > 1L) {
 }
 
 if (nrow(block_data) < 10L || ncol(block_data) < 2L || ncol(env_data) < 2L) {
-  warning("Skipping '", block_name, "': not enough data.")
+  warning("Skipping '", block_name, "' (", set_name, "): not enough data.")
   next
 }
 
 if (ncol(env_data) >= nrow(block_data) - 1L) {
   warning(
-    "Skipping '", block_name, "': the number of environmental variables (",
-    ncol(env_data), ") must be smaller than the number of specimens minus one (",
-    nrow(block_data) - 1L, "). Reduce `env_vars`."
+    "Skipping '", block_name, "' (", set_name, "): the number of ",
+    "environmental variables (", ncol(env_data), ") must be smaller than ",
+    "the number of specimens minus one (", nrow(block_data) - 1L,
+    "). Reduce `env_vars`."
   )
   next
 }
+
+# ---- Impute remaining missing trait values --------------------------------
+
+pct_imputed <- 100 * mean(is.na(block_data))
+
+imp <- .impute_traits(
+  block_data,
+  method = impute,
+  context = paste0("'", block_name, "' (", set_name, ")")
+)
+block_data <- imp$data
 
 if (verbose) {
   message(
@@ -485,6 +678,11 @@ if (verbose) {
     " | Traits: ", ncol(block_data),
     " | Env vars: ", ncol(env_data)
   )
+  message("  Imputed cells      : ", round(pct_imputed, 1), "% (",
+          imp$method, ")")
+  if (pct_imputed > 10) {
+    message("  NOTE: >10% imputed; interpret this block cautiously.")
+  }
 }
 
 # Standardize if requested
@@ -502,14 +700,16 @@ env_df <- as.data.frame(env_mat)
 rda_model <- tryCatch(
   vegan::rda(block_mat ~ ., data = env_df),
   error = function(e) {
-    warning("RDA failed for '", block_name, "': ", conditionMessage(e))
+    warning("RDA failed for '", block_name, "' (", set_name, "): ",
+            conditionMessage(e))
     NULL
   }
 )
 if (is.null(rda_model)) next
 
 if (length(rda_model$CCA$eig) < 2L) {
-  warning("Skipping '", block_name, "': fewer than two constrained axes.")
+  warning("Skipping '", block_name, "' (", set_name,
+          "): fewer than two constrained axes.")
   next
 }
 
@@ -521,8 +721,8 @@ rda_by_term <- tryCatch(
   vegan::anova.cca(rda_model, by = "terms", permutations = permutations),
   error = function(e) {
     warning(
-      "Tests for individual variables failed for '", block_name, "': ",
-      conditionMessage(e)
+      "Tests for individual variables failed for '", block_name, "' (",
+      set_name, "): ", conditionMessage(e)
     )
     NULL
   }
@@ -596,9 +796,13 @@ p_rda <- ggplot2::ggplot() +
     y = paste0("RDA2 (", round(axis_pct[2], 1), "%)"),
     fill  = "",
     title = paste0(
-      "RDA - ", block_name,
+      "RDA - ", block_name, " (", set_name, ")",
       " | Constrained: ", round(constrained, 1), "%",
       " | p = ", format(p_overall, digits = 3)
+    ),
+    subtitle = paste0(
+      "n = ", nrow(block_data), " | imputed: ",
+      round(pct_imputed, 1), "% (", imp$method, ")"
     )
   ) +
   ggplot2::theme_bw() +
@@ -646,7 +850,8 @@ if (!is.null(rda_by_term)) {
     ggplot2::coord_flip() +
     ggplot2::labs(
       x = NULL, y = "F statistic", fill = "",
-      title = paste0("RDA - Variable importance: ", block_name)
+      title = paste0("RDA - Variable importance: ", block_name,
+                     " (", set_name, ")")
     ) +
     ggplot2::theme_bw() +
     ggplot2::theme(
@@ -669,10 +874,13 @@ if (!is.null(rda_by_term)) {
 
 sheets <- list(
   summary = data.frame(
+    env_set = set_name,
     block = block_name,
     n = nrow(block_data),
     n_traits = ncol(block_data),
     n_env = ncol(env_data),
+    pct_imputed = round(pct_imputed, 2),
+    impute = imp$method,
     constrained_var = round(constrained, 4),
     unconstrained_var = round(unconstrained, 4),
     adj_r2 = round(adj_r2, 4),
@@ -689,54 +897,129 @@ openxlsx::write.xlsx(
   overwrite = TRUE
 )
 
-models[[block_name]] <- rda_model
-plots[[block_name]] <- list(biplot = p_rda, terms = p_terms)
+models[[set_name]][[block_name]] <- rda_model
+plots[[set_name]][[block_name]] <- list(biplot = p_rda, terms = p_terms)
 
-results_list[[block_name]] <- data.frame(
+results_list[[paste(set_name, block_name, sep = "_")]] <- data.frame(
+  env_set = set_name,
   block = block_name,
   n = nrow(block_data),
   n_traits = ncol(block_data),
   n_env = ncol(env_data),
+  pct_imputed = round(pct_imputed, 2),
+  impute = imp$method,
   constrained_var = round(constrained, 2),
   adj_r2 = round(adj_r2, 3),
   p_value = p_overall
 )
 }
+}
 
 # ---- Save summary ---------------------------------------------------------------------------
 
 if (length(results_list) > 0L) {
-  results <- do.call(rbind, results_list)
-  rownames(results) <- NULL
+results <- do.call(rbind, results_list)
+rownames(results) <- NULL
 
-  openxlsx::write.xlsx(
-    results,
-    file.path(output_dir, "RDA_summary.xlsx"),
-    overwrite = TRUE
-  )
+openxlsx::write.xlsx(
+results,
+file.path(output_root, "RDA_summary.xlsx"),
+overwrite = TRUE
+)
 } else {
-  results <- NULL
-  warning("No block was analyzed; no summary table was written.")
+results <- NULL
+warning("No block was analyzed; no summary table was written.")
 }
 
 if (verbose) {
-  message("\nDone. Outputs saved in: ", output_dir)
+message("\nDone. Outputs saved in: ", output_root)
 }
 
 invisible(list(
-  results = results,
-  models = models,
-  plots = plots,
-  output_dir = output_dir
+results = results,
+models = models,
+plots = plots,
+output_dir = output_root
 ))
+}
+
+#' Impute missing trait values
+#'
+#' @description
+#' Internal helper used by [geo_morph_rda()]. Fills missing values of a
+#' numeric trait data frame by regularized iterative PCA or by overall
+#' means. PCA imputation falls back to mean imputation, with a
+#' warning, if it fails.
+#'
+#' @param x Data frame of numeric traits with no all-NA or constant columns.
+#' @param method One of \code{"pca"} or \code{"mean"}.
+#' @param context Text identifying the block, used in warnings.
+#'
+#' @return A list with \code{data} (the completed data frame) and
+#' \code{method} (the method actually used; \code{"none"} if nothing was
+#' missing).
+#'
+#' @keywords internal
+#'
+#' @noRd
+.impute_traits <- function(x, method, context = "") {
+x <- as.data.frame(x)
+
+if (!anyNA(x)) {
+  return(list(data = x, method = "none"))
+}
+
+mean_impute <- function(d) {
+  d[] <- lapply(d, function(v) {
+    v[is.na(v)] <- mean(v, na.rm = TRUE)
+    v
+  })
+  d
+}
+
+if (method == "mean") {
+  return(list(data = mean_impute(x), method = "mean"))
+}
+
+# PCA-based imputation
+out <- tryCatch({
+  ncp_max <- min(5L, ncol(x) - 1L, nrow(x) - 2L)
+  if (ncp_max < 1L) stop("too few specimens or traits")
+
+  ncp <- missMDA::estim_ncpPCA(
+    x, ncp.max = ncp_max, scale = TRUE,
+    method.cv = "Kfold", nbsim = 20, verbose = FALSE
+  )$ncp
+  ncp <- max(1L, ncp)
+
+  completed <- as.data.frame(
+    missMDA::imputePCA(x, ncp = ncp, scale = TRUE)$completeObs
+  )
+  rownames(completed) <- rownames(x)
+  colnames(completed) <- colnames(x)
+
+  list(data = completed, method = paste0("pca (ncp=", ncp, ")"))
+}, error = function(e) {
+  warning(
+    "PCA imputation failed for ", context, " (", conditionMessage(e),
+    "); using mean imputation instead."
+  )
+  NULL
+})
+
+if (is.null(out)) {
+  return(list(data = mean_impute(x), method = "mean"))
+}
+
+out
 }
 
 #' Short label for an environmental variable
 #'
 #' @description
 #' Internal helper used by [geo_morph_rda()] to shorten WorldClim variable
-#' names for plots (`"bio_12"` becomes `"bio12"`). Other names are returned
-#' unchanged.
+#' names for plots (`"bio_12"` becomes `"bio12"`). Other names, such as soil
+#' variables, are returned unchanged.
 #'
 #' @param x Character vector of variable names.
 #'

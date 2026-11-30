@@ -9,8 +9,9 @@ geo_enm(
   buffer_km = 100,
   pa_ratio = 2,
   folds = 5,
-  min_occ = 3,
+  min_occ = 10,
   importance_perm = 10,
+  pca_var = 0.95,
   seed = 123,
   show_country_states = NULL,
   inset = TRUE,
@@ -33,17 +34,22 @@ Default is \code{2}.}
 \item{folds}{Integer. Number of cross-validation folds. Default is \code{5}.}
 
 \item{min_occ}{Integer. Minimum number of occurrence records required to
-model a taxon. Default is \code{3}. Note that \code{folds} also needs to be
+model a taxon. Default is \code{10}. Note that \code{folds} also needs to be
 satisfiable by the number of records.}
 
 \item{importance_perm}{Integer. Number of permutations used to estimate
 predictor importance. Default is \code{10}.}
 
+\item{pca_var}{Numeric between 0 and 1. Cumulative proportion of variance
+that the retained PC axes must explain, separately for the climatic and the
+edaphic variables. Default is \code{0.95}.}
+
 \item{seed}{Integer or \code{NULL}. Random seed set at the start of each
 taxon's model (pseudo-absence sampling, cross-validation partitions,
 algorithm fitting and permutation importance), so results for a taxon do
 not depend on the other taxa in \code{geodata}. Default is \code{123}. If \code{NULL},
-the random state is left untouched.}
+the random state is left untouched. The PCA sampling uses the same seed
+(when not \code{NULL}) so the axes are reproducible.}
 
 \item{show_country_states}{Character string with a country name (e.g.
 \code{"brazil"}) whose sub-national borders are drawn on the maps, passed to
@@ -62,7 +68,7 @@ save. One or more of \code{"pdf"} and \code{"jpg"}. Default is
 \code{c("pdf", "jpg")}. Ignored when \code{save = FALSE}.}
 
 \item{verbose}{Logical. If \code{TRUE} (default), prints progress messages,
-including retained predictors, taxa modelled, algorithms fitted and
+including the PCA summary, taxa modelled, algorithms fitted and
 ensemble performance.}
 }
 \value{
@@ -73,12 +79,30 @@ Invisibly, a named list with the elements:
 \code{algos} (algorithm names separated by \code{"|"}), \code{env_source}
 (\code{"clim"} or \code{"clim_edaphic"}) and \code{sorensen} (ensemble Sorensen index).
 \code{NULL} if no taxon could be modelled.}
-\item{\code{suitability}}{A named list of \link[terra:SpatRaster]{terra::SpatRaster} objects with
+\item{\code{suitability}}{A named list of \link[terra:SpatRaster-class]{terra::SpatRaster} objects with
 the predicted habitat suitability (0-1) of each modelled taxon.}
 \item{\code{maps}}{A named list of suitability maps (\code{\link[ggplot2:ggplot]{ggplot2::ggplot()}} or
 \pkg{cowplot} objects), one per modelled taxon.}
-\item{\code{predictors}}{Character vector with the names of the predictors
-retained after the collinearity filter.}
+\item{\code{predictors}}{Character vector with the names of the PC axes used
+as predictors.}
+\item{\code{pca}}{A named list (\code{clim} and, if present, \code{soil}). Each element
+has \code{model} (the \code{\link[stats:prcomp]{stats::prcomp()}} object), \code{variance} (standard
+deviation, proportion and cumulative proportion of variance per axis,
+and whether the axis was retained), \code{loadings} (variables x retained PCs),
+\code{contribution} (percentage contribution of each variable to each retained
+PC), \code{overall} (variance-weighted contribution of each variable to all
+retained PCs) and \code{dropped} (variables removed for having no variation).}
+\item{\code{response}}{A data frame with one row per taxon and PC: \code{taxon},
+\code{predictor}, \code{importance} (weighted permutation importance, drop in the
+Sorensen index) and \code{direction} (weighted Spearman correlation between
+the PC and the predicted suitability, from partial dependence curves).
+\code{NULL} if no importance could be computed.}
+\item{\code{response_algorithm}}{The same as \code{response}, but per algorithm,
+with the columns \code{taxon}, \code{predictor}, \code{importance}, \code{direction},
+\code{algorithm} and \code{weight} (Sorensen-based weight of the algorithm within
+the taxon, summing to 1).}
+\item{\code{response_heatmap}}{A \code{\link[ggplot2:ggplot]{ggplot2::ggplot()}} heat map of \code{response}
+(PCs x taxa), or \code{NULL}.}
 \item{\code{output_dir}}{Path of the folder where files were saved, or \code{NULL}
 if \code{save = FALSE}.}
 }
@@ -90,14 +114,16 @@ for every taxon in the geographical/environmental matrix produced by
 the function delimits a calibration area, samples pseudo-absences, fits up
 to five algorithms (GLM, GAM, GBM, neural network and random forest),
 combines them into a weighted ensemble, predicts habitat suitability across
-the study region, estimates predictor importance, and produces a
-suitability map with a locator inset.
+the study region, estimates the importance and the direction of the effect
+of each predictor, and produces a suitability map with a locator inset.
+A heat map summarising the response of all taxa to the predictors is also
+produced.
 
-Predictors are taken automatically from the raster stacks stored as
-attributes of \code{geodata}: the climate stack (\code{"clim_stack"}) and, when
-available, the edaphic stack (\code{"soil_stack"}). The study region and the
-locator inset are derived automatically from the geographical distribution
-of the records.
+Predictors are principal component (PC) axes derived from the raster
+stacks stored as attributes of \code{geodata}: the climate stack
+(\code{"clim_stack"}) and, when available, the edaphic stack (\code{"soil_stack"}).
+The study region and the locator inset are derived automatically from the
+geographical distribution of the records.
 }
 \details{
 \strong{Input.} \code{geodata} must be the data frame returned by
@@ -107,21 +133,33 @@ optionally, the \code{"soil_stack"} attribute. It must contain the columns
 \code{geodata} are modelled; to restrict the analysis to some taxa, use
 \code{species_selected} in \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}.
 
-\strong{Predictors.} If \code{"soil_stack"} is present, climate and edaphic
-layers are combined (\code{env_source = "clim_edaphic"}); otherwise only climate
-layers are used (\code{env_source = "clim"}). The soil stack is resampled
-(bilinear) to the climate raster grid only if their geometries differ.
-Highly collinear predictors are then removed: pairwise Pearson correlations
-are computed on a random sample of 5000 raster cells, and predictors are
-dropped with \code{\link[caret:findCorrelation]{caret::findCorrelation()}} using a cutoff of |r| > 0.8.
-Layers with no variation in the sample are also dropped. The predictors
-retained are used for all taxa.
-
-\strong{Study region.} The predictor stack is cropped to the bounding box of
-all occurrence records, expanded by \code{buffer_km} (converted to degrees at
+\strong{Study region.} The predictor stacks are cropped to the bounding box
+of all occurrence records, expanded by \code{buffer_km} (converted to degrees at
 about 111 km per degree) plus a 2-degree safety margin. This avoids
 predicting over the whole globe and reduces memory use. Memory fraction of
 \pkg{terra} is lowered to 0.2 during the run and restored on exit.
+
+\strong{Predictors (PCA).} Multicollinearity is handled by principal
+component analysis, applied separately to the climatic and to the edaphic
+variables (the edaphic group exists only if \code{"soil_stack"} is present, in
+which case \code{env_source = "clim_edaphic"}; otherwise \code{env_source = "clim"}).
+The soil stack is resampled (bilinear) to the climate raster grid only if
+their geometries differ. For each group, a PCA on standardised variables
+(mean 0, variance 1) is fitted on a random sample of 5000 cells of the
+cropped study region, and the first axes that cumulatively explain at least
+\code{pca_var} of the variance (default 95\\%) are retained. Variables with no
+variation in the sample are dropped before the PCA. The retained axes are
+projected onto the whole study region (named \code{clim_PC1}, \code{clim_PC2}, ...,
+\code{soil_PC1}, ...) and used as predictors for all taxa. Because the axes are
+orthogonal, predictors are uncorrelated by construction.
+
+The contribution of each original variable to each retained PC is
+returned (and saved) as loadings and as percentage contributions
+(squared loading x 100, so each PC sums to 100). An overall contribution of
+each variable to the retained axes, weighted by the variance explained by
+each axis, is also provided. The sign of a PC is arbitrary, but it is fixed
+within a run, so the direction of a response to a PC must be read together
+with the loadings of that PC.
 
 \strong{Workflow per taxon.}
 \enumerate{
@@ -136,16 +174,29 @@ pseudo-absences per presence.
 \item Predictor values are extracted at presences and pseudo-absences,
 incomplete rows are removed, and data are split into \code{folds}
 cross-validation partitions (\code{\link[flexsdm:part_random]{flexsdm::part_random()}}, \code{"kfold"}).
-\item The five algorithms are fitted, each tuned over a small
-hyperparameter grid and thresholded at the maximum sensitivity + specificity
-(\code{"max_sens_spec"}). An algorithm that fails to converge is dropped; if
-fewer than two algorithms converge, the taxon is skipped.
-\item Models are combined with \code{\link[flexsdm:fit_ensemble]{flexsdm::fit_ensemble()}}, weighting by the
-Sorensen index, and habitat suitability (0-1) is predicted across the
-study region with \code{\link[flexsdm:sdm_predict]{flexsdm::sdm_predict()}}.
-\item Predictor importance is estimated by permutation with
-\code{\link[flexsdm:sdm_varimp]{flexsdm::sdm_varimp()}}, repeated \code{importance_perm} times, and averaged
-over the Sorensen metric.
+\item The five algorithms are fitted. GBM, neural network and random
+forest are tuned over a small hyperparameter grid
+(\code{\link[flexsdm:tune_gbm]{flexsdm::tune_gbm()}}, \code{\link[flexsdm:tune_net]{flexsdm::tune_net()}}, \code{\link[flexsdm:tune_raf]{flexsdm::tune_raf()}},
+Sorensen metric); all are thresholded at the maximum sensitivity +
+specificity (\code{"max_sens_spec"}). The number of folds is capped at the
+number of presences, and the GAM is skipped when there are too few
+records for its coefficients. An algorithm that fails to converge is
+dropped; if fewer than two algorithms converge, the taxon is skipped.
+\item Models are combined with \code{\link[flexsdm:fit_ensemble]{flexsdm::fit_ensemble()}}, using the
+Sorensen index as the performance metric, and habitat suitability (0-1) is
+predicted across the study region with \code{\link[flexsdm:sdm_predict]{flexsdm::sdm_predict()}}.
+\item Predictor (PC) importance is estimated, separately for each
+algorithm, by permutation with \code{\link[flexsdm:sdm_varimp]{flexsdm::sdm_varimp()}}, repeated
+\code{importance_perm} times and averaged (drop in the Sorensen index; negative
+values are set to 0). The direction of the effect of each PC is estimated
+from a partial dependence curve: the PC is varied over its 5-95\\% range
+in the training data, the other PCs are held at their mean, and the
+Spearman correlation between the PC values and the predicted suitability
+is computed (positive: suitability increases with the PC; negative: it
+decreases; values near zero indicate no monotonic response, which may
+reflect a non-linear one; a flat curve is set to 0). Per-algorithm values
+are summarised for the taxon as a weighted mean, with weights
+proportional to the Sorensen index of each algorithm.
 \item A suitability map with the occurrence points, optional state
 borders and a locator inset is built.
 }
@@ -153,25 +204,41 @@ borders and a locator inset is built.
 A failure at any step for one taxon produces a warning and moves on to the
 next taxon, so a single problematic taxon does not stop the whole run. The
 number of records must be at least \code{folds} for cross-validation partitions
-to be created.
+to be created. If the direction cannot be computed for an algorithm (for
+example, because its predictions fail), it is returned as \code{NA} with a
+warning and ignored in the weighted mean.
 
 \strong{Output.} When \code{save = TRUE}, files are written to a dated sub-folder
 of \code{"Figs_ENM"} in the working directory (for example
-\code{"Figs_ENM/18Sep2026"}), created if needed. For each successfully modelled
-taxon:
+\code{"Figs_ENM/18Sep2026"}), created if needed. Common to all taxa:
+
+\itemize{
+\item \code{ENM_PCA.xlsx}: variance explained per axis, loadings and
+percentage contributions of each variable to each retained PC (one sheet
+per environmental group), and overall variable contributions;
+\item \code{ENM_PCA_loadings.pdf} and/or \code{.jpg}: heat map of the loadings;
+\item \code{ENM_response_heatmap.pdf} and/or \code{.jpg}: heat map of the response
+of each taxon (columns) to each PC (rows); colour is the direction of the
+effect and the number in each cell is the weighted importance;
+\item \code{ENM_response.xlsx}: importance and direction per taxon and PC
+(ensemble summary) and per algorithm;
+\item \code{ENM_summary.xlsx}: one row per modelled taxon.
+}
+
+For each successfully modelled taxon:
 
 \itemize{
 \item \verb{ENM_map_<taxon>.pdf} and/or \code{.jpg}: suitability map;
 \item \verb{ENM_suitability_<taxon>.tif}: suitability raster (GeoTIFF), for
 use in downstream niche-overlap analyses;
-\item \verb{ENM_importance_<taxon>.pdf} and/or \code{.jpg}: predictor importance
-plot;
-\item \verb{ENM_<taxon>.xlsx}: ensemble performance and predictor importance.
+\item \verb{ENM_importance_<taxon>.pdf} and/or \code{.jpg}: PC importance plot
+(weighted across algorithms);
+\item \verb{ENM_<taxon>.xlsx}: ensemble performance, PC importance, and
+importance, direction and weight per algorithm.
 }
 
-Plus \code{ENM_summary.xlsx}, one row per modelled taxon. Characters other than
-letters, digits, \code{.}, \verb{_} and \code{-} in taxon names are replaced by \verb{_} in file
-names.
+Characters other than letters, digits, \code{.}, \verb{_} and \code{-} in taxon names are
+replaced by \verb{_} in file names.
 }
 \examples{
 \dontrun{
@@ -181,7 +248,7 @@ geo <- geo_matrix_setting(
   edaphic = TRUE
 )
 
-# Default run: climate + edaphic predictors
+# Default run: PCA of climate and soil, axes up to 95\% of the variance
 enm <- geo_enm(geo)
 
 # Custom settings, with state borders
@@ -190,8 +257,9 @@ enm <- geo_enm(
   buffer_km = 100,
   pa_ratio = 2,
   folds = 5,
-  min_occ = 3,
+  min_occ = 10,
   importance_perm = 10,
+  pca_var = 0.95,
   show_country_states = "brazil"
 )
 
@@ -199,13 +267,24 @@ enm <- geo_enm(
 enm$summary
 terra::plot(enm$suitability[["Species A"]])
 
+# Which variables contribute to each PC?
+enm$pca$clim$contribution
+enm$pca$soil$overall
+
+# Which PCs matter for each taxon, and in which direction?
+enm$response
+enm$response_heatmap
+
+# Same, per algorithm (do the algorithms agree?)
+enm$response_algorithm
+
 # Climate-only models, without saving files
 geo_clim <- geo_matrix_setting("occurrence_data.xlsx",
                                taxon_col = "species", edaphic = FALSE)
 enm <- geo_enm(geo_clim, save = FALSE)
 
 # Save PDF maps only
-enm <- geo_enm_ensemble(geo, file_formats = "pdf")
+enm <- geo_enm(geo, file_formats = "pdf")
 }
 
 }

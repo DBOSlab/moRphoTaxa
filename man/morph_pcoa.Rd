@@ -101,7 +101,7 @@ PCoA only on the requested block(s), individually.
 }
 
 For each trait block, rows with missing values in the relevant columns are
-removed via \code{\link[stats:na.omit]{stats::na.omit()}}, and traits with zero variance are dropped.
+removed via \code{\link[stats:na.fail]{stats::na.omit()}}, and traits with zero variance are dropped.
 Blocks with fewer than 3 specimens or fewer than 2 traits after this
 filtering, or with fewer than 2 ordination axes, are skipped with a
 warning.

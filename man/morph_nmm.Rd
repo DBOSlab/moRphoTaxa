@@ -118,7 +118,7 @@ NMM only on the requested block(s), individually.
 }
 
 Within each block, rows with missing values are removed via
-\code{\link[stats:na.omit]{stats::na.omit()}} and traits with zero variance across the retained
+\code{\link[stats:na.fail]{stats::na.omit()}} and traits with zero variance across the retained
 specimens are dropped, since they cannot contribute to a correlation-based
 PCA nor to a mixture model. Blocks left with fewer than 2 traits, or with
 fewer than \code{nmm_min_n} complete specimens, are skipped with a warning.
@@ -145,7 +145,7 @@ For each analyzed block, the following figures are generated:
 
 \itemize{
 \item a BIC plot across covariance models and numbers of components
-(\code{\link[factoextra:fviz_mclust_bic]{factoextra::fviz_mclust_bic()}});
+(\code{\link[factoextra:fviz_mclust]{factoextra::fviz_mclust_bic()}});
 \item a classification plot showing specimens projected onto the first
 two principal components of the retained traits, coloured by mixture
 component;

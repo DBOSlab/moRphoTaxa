@@ -97,7 +97,7 @@ downloaded again. Figures are optionally saved as PDF and JPEG, and the
 \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}. It must contain the columns \code{taxon},
 \code{decimalLatitude} and \code{decimalLongitude}, the climate columns listed in
 \code{attr(geodata, "env_cols")$clim}, and the \code{"clim_stack"} attribute
-(a \link[terra:SpatRaster]{terra::SpatRaster}).
+(a \link[terra:SpatRaster-class]{terra::SpatRaster}).
 
 \strong{Choosing climate variables.} \code{bio_map_layer}, \code{bio_x} and \code{bio_y}
 accept an integer from \code{1} to \code{19} (WorldClim bioclimatic variables

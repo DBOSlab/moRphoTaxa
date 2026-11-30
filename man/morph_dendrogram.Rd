@@ -96,7 +96,7 @@ the analysis only on the requested block(s), individually.
 }
 
 For each trait block, rows with missing values in the block's columns are
-removed via \code{\link[stats:na.omit]{stats::na.omit()}}. Blocks with fewer than 3 remaining
+removed via \code{\link[stats:na.fail]{stats::na.omit()}}. Blocks with fewer than 3 remaining
 specimens or fewer than 2 traits are skipped with a warning.
 
 When a block has more than 2 traits, the traits used for clustering are

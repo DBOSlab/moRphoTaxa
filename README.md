@@ -462,3 +462,7 @@ The package uses environmental data from:
 
 Contributions are welcome! Please feel free to submit issues and pull
 requests on the GitHub repository.
+
+## Citation
+
+Dornelas, J.V.B., Jordão, V.M.M., Lima, A.N., Cardoso, D. (2026) moRphoTaxa: An automated and scalable R pipeline for morphometrics, ecogeography, and species delimitation. https://github.com/DBOSlab/moRphoTaxa

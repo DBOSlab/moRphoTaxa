@@ -80,7 +80,7 @@ disk for each analyzed trait block.
 }
 \description{
 Tests whether taxa differ in multivariate location (PERMANOVA,
-\code{\link[vegan:adonis2]{vegan::adonis2()}}) and in multivariate dispersion (PERMDISP,
+\code{\link[vegan:adonis]{vegan::adonis2()}}) and in multivariate dispersion (PERMDISP,
 \code{\link[vegan:betadisper]{vegan::betadisper()}}) on morphological trait blocks derived from a
 morphometric matrix, and generates a standard set of diagnostic figures
 and spreadsheets for each trait block analyzed. The function is designed
@@ -120,7 +120,7 @@ the analysis only on the requested block(s), individually.
 }
 
 For each trait block, rows with missing values in the relevant columns are
-removed via \code{\link[stats:na.omit]{stats::na.omit()}}, and traits with zero variance are dropped.
+removed via \code{\link[stats:na.fail]{stats::na.omit()}}, and traits with zero variance are dropped.
 The grouping variable is the \code{taxon} column of \code{analysis_data}; any taxon
 with fewer than \code{min_n} specimens (after the above filtering) is removed
 from the block entirely, with a message identifying the removed taxa.
@@ -134,7 +134,7 @@ result matches the distance underlying \code{\link[=morph_pca]{morph_pca()}}. Fo
 \code{"bray"}, traits are used on their original scale. \code{"bray"} requires
 non-negative trait values and stops with an informative error otherwise.
 
-\strong{PERMANOVA.} \code{\link[vegan:adonis2]{vegan::adonis2()}} partitions the distance matrix by
+\strong{PERMANOVA.} \code{\link[vegan:adonis]{vegan::adonis2()}} partitions the distance matrix by
 \code{taxon}, with \code{permutations} permutations, testing whether taxa differ in
 multivariate location (centroid). The reported statistics are the pseudo-F
 ratio, R\eqn{^2} (proportion of the total sum of squares explained by

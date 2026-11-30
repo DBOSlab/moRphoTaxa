@@ -116,7 +116,7 @@ K-means only on the requested block(s), individually.
 }
 
 For each trait block, rows with missing values in the relevant columns are
-removed via \code{\link[stats:na.omit]{stats::na.omit()}}, and traits with zero variance (constant
+removed via \code{\link[stats:na.fail]{stats::na.omit()}}, and traits with zero variance (constant
 across the retained specimens) are dropped, since they cannot contribute to
 a correlation-based PCA. Blocks with fewer than 3 specimens or fewer than 2
 traits after these filtering steps are skipped with a warning, as are blocks
