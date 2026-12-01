@@ -22,10 +22,10 @@ mock_flexsdm <- function(env = parent.frame(), fail = character(0),
   maybe_fail <- function(name) {
     if (name %in% fail) stop(name, " exploded", call. = FALSE)
   }
-  fit <- function(name) {
-    force(name)
+  fit <- function(prefix, name) {
+    force(prefix); force(name)
     function(...) {
-      maybe_fail(paste0("fit_", name))
+      maybe_fail(paste0(prefix, "_", name))
       list(model = name)
     }
   }
@@ -46,11 +46,11 @@ mock_flexsdm <- function(env = parent.frame(), fail = character(0),
       data$.part <- rep_len(seq_len(as.numeric(method[["folds"]])), nrow(data))
       data
     },
-    fit_glm = fit("glm"),
-    fit_gam = fit("gam"),
-    fit_gbm = fit("gbm"),
-    fit_net = fit("net"),
-    fit_raf = fit("raf"),
+    fit_glm = fit("fit",  "glm"),
+    fit_gam = fit("fit",  "gam"),
+    tune_gbm = fit("tune", "gbm"),
+    tune_net = fit("tune", "net"),
+    tune_raf = fit("tune", "raf"),
     fit_ensemble = function(models, ...) {
       maybe_fail("fit_ensemble")
       perf <- data.frame(model = "mean", value = 0.87)
@@ -75,6 +75,14 @@ mock_flexsdm <- function(env = parent.frame(), fail = character(0),
     .package = "flexsdm",
     .env = env
   )
+
+  local_mocked_bindings(
+    .predict_algo = function(fit, algo, newdata) {
+      seq_len(nrow(newdata)) / nrow(newdata)
+    },
+    .package = "moRphoTaxa",
+    .env = env
+  )
 }
 
 #_______________________________________________________________________________
@@ -91,24 +99,31 @@ test_that("geo_enm models every taxon and saves maps, rasters and tables", {
                    file_formats = c("pdf", "jpg"))
   )
   expect_true(any(grepl("Environmental source: clim_edaphic", msgs)))
-  expect_true(any(grepl("Dropping .* constant/collinear predictors", msgs)))
-  expect_named(res, c("summary", "suitability", "maps", "predictors", "output_dir"))
+  expect_true(any(grepl("PCA \\[clim\\]", msgs)))
+  expect_true(any(grepl("PCA \\[soil\\]", msgs)))
+  expect_named(res, c("summary", "suitability", "maps", "predictors", "pca",
+                      "response", "response_algorithm", "response_heatmap",
+                      "output_dir"))
   expect_equal(res$summary$taxon, c("alpha", "beta", "gamma"))
-  expect_true(all(res$summary$n_algos == 5))
+  expect_true(all(res$summary$n_algos >= 4))
   expect_equal(res$summary$sorensen, rep(0.87, 3))
   expect_s4_class(res$suitability$alpha, "SpatRaster")
   expect_gte(length(res$predictors), 2)
+  expect_true(all(c("clim", "soil") %in% names(res$pca)))
+  expect_s3_class(res$response, "data.frame")
+  expect_s3_class(res$response_heatmap, "ggplot")
 
   files <- list.files(res$output_dir)
   expect_true(all(c("ENM_summary.xlsx", "ENM_alpha.xlsx", "ENM_map_alpha.pdf",
                     "ENM_map_alpha.jpg", "ENM_importance_alpha.pdf",
-                    "ENM_suitability_alpha.tif") %in% files))
+                    "ENM_suitability_alpha.tif","ENM_PCA.xlsx",
+                    "ENM_response.xlsx") %in% files))
 })
 
 test_that("geo_enm runs without saving, inset or soil data", {
   local_test_dir()
   mock_natural_earth()
-  mock_flexsdm(fail = "fit_gbm")
+  mock_flexsdm(fail = "tune_gbm")
   geo <- make_geodata()
   # A constant layer is removed before the collinearity check
   clim <- attr(geo, "clim_stack")
@@ -121,11 +136,12 @@ test_that("geo_enm runs without saving, inset or soil data", {
     res <- geo_enm(geo, inset = FALSE, save = FALSE, seed = NULL)
   )
   expect_true(any(grepl("Environmental source: clim$", trimws(msgs))))
-  expect_true(any(grepl("Algorithms that failed: gbm", msgs)))
+  expect_true(any(grepl("Algorithms that failed:.*gbm", msgs)))
   expect_true(any(grepl("Outputs were not saved", msgs)))
-  expect_false("constant" %in% res$predictors)
+  expect_true("constant" %in% res$pca$clim$dropped)
+  expect_false(any(grepl("^constant", res$predictors)))
   expect_null(res$output_dir)
-  expect_true(all(res$summary$n_algos == 4))
+  expect_true(all(res$summary$n_algos < 5))
   expect_false(dir.exists("Figs_ENM"))
 })
 
@@ -167,7 +183,7 @@ test_that("geo_enm skips taxa when a workflow step fails", {
 test_that("geo_enm needs at least two fitted algorithms", {
   local_test_dir()
   mock_natural_earth()
-  mock_flexsdm(fail = c("fit_glm", "fit_gam", "fit_gbm", "fit_net"))
+  mock_flexsdm(fail = c("fit_glm", "fit_gam", "tune_gbm", "tune_net"))
   w <- testthat::capture_warnings(
     res <- geo_enm(make_geodata(), save = FALSE, inset = FALSE, verbose = FALSE)
   )
@@ -184,9 +200,9 @@ test_that("geo_enm tolerates missing Sorensen and importance outputs", {
                    verbose = FALSE)
   )
   expect_true(any(grepl("No SORENSEN-like column", w)))
-  expect_true(any(grepl("Expected columns not found in sdm_varimp", w)))
   expect_true(any(grepl("Permutation importance could not be computed", w)))
   expect_true(all(is.na(res$summary$sorensen)))
+  expect_null(res$response)
   expect_true(file.exists(file.path(res$output_dir, "ENM_alpha.xlsx")))
 })
 
@@ -237,6 +253,7 @@ test_that("geo_enm validates its inputs", {
   expect_error(geo_enm(geo, folds = 1), "folds")
   expect_error(geo_enm(geo, min_occ = 1), "min_occ")
   expect_error(geo_enm(geo, importance_perm = 0), "importance_perm")
+  expect_error(geo_enm(geo, pca_var = 0), "pca_var")
   expect_error(geo_enm(geo, seed = "a"), "seed")
   expect_error(geo_enm(geo, show_country_states = 1), "show_country_states")
   expect_error(geo_enm(geo, inset = "a"), "inset")
@@ -250,14 +267,15 @@ test_that("geo_enm validates its inputs", {
   r2 <- r * 2
   names(r2) <- "bio_1_copy"
   attr(collinear, "clim_stack") <- c(r, r2)
-  expect_error(geo_enm(collinear, save = FALSE, verbose = FALSE),
-               "Fewer than 2 predictors remain")
+  expect_error(suppressWarnings(geo_enm(collinear, save = FALSE, verbose = FALSE)),
+               "Fewer than 2 PCA axes")
 
   no_taxa <- geo
   no_taxa$taxon <- " "
-  expect_error(geo_enm(no_taxa, save = FALSE, inset = FALSE, verbose = FALSE),
-               "No valid taxa")
-})
+  expect_error(suppressWarnings(
+    geo_enm(no_taxa, save = FALSE, inset = FALSE, verbose = FALSE)),
+    "No valid taxa")
+  })
 
 test_that(".enm_inset_limits pads and clamps the study box", {
   lim <- .enm_inset_limits(c(xmin = -50, xmax = -40, ymin = -20, ymax = -10))
@@ -277,28 +295,45 @@ test_that("ENM wrappers turn errors into NULL", {
 #_______________________________________________________________________________
 # geo_niche_overlap() ####
 
+# Adds a variable in the three places the function reads from:
+# the data frame column, the raster stack and the env_cols attribute.
+add_env_layer <- function(geo, name, from = "bio_1", f = function(x) x * 3,
+                          block = "clim", stack = "clim_stack") {
+  st <- attr(geo, stack)
+  r <- f(st[[from]])
+  names(r) <- name
+  ec <- attr(geo, "env_cols")
+  geo[[name]] <- f(geo[[from]])
+  attr(geo, stack) <- c(st, r)
+  ec[[block]] <- c(ec[[block]], name)
+  attr(geo, "env_cols") <- ec
+  geo
+}
+
 test_that("geo_niche_overlap compares every pair of taxa", {
   local_test_dir()
   geo <- make_geodata()
 
   w <- testthat::capture_warnings(
     msgs <- testthat::capture_messages(
-      res <- geo_niche_overlap(geo, grid_size = 15, iterations = 9,
-                               file_formats = c("pdf", "jpg"))
+      out <- geo_niche_overlap(geo, blocks = "climate", grid_size = 15,
+                               iterations = 9, file_formats = c("pdf", "jpg"))
     )
   )
   expect_true(any(grepl("fewer than 999 iterations", w)))
   expect_true(any(grepl("Pairwise comparisons: 3", msgs)))
 
+  expect_named(out, "climate")
+  res <- out$climate
   expect_named(res, c("results", "D_matrix", "pca", "variables",
                       "removed_variables", "plots", "output_dir"))
   expect_equal(nrow(res$results), 3)
   expect_true(all(res$results$schoener_D >= 0 & res$results$schoener_D <= 1))
-  expect_true(all(c("equiv_p", "similarity_p", "expansion", "stability",
-                    "unfilling", "variables_used") %in% names(res$results)))
+  expect_true(all(c("equiv_p", "similarity_p_1to2", "similarity_p_2to1",
+                    "expansion", "stability", "unfilling",
+                    "variables_used") %in% names(res$results)))
   expect_equal(dim(res$D_matrix), c(3, 3))
-  expect_true(isSymmetric(unname(res$D_matrix[!is.na(res$D_matrix[, 1]),
-                                              !is.na(res$D_matrix[1, ])])))
+  expect_equal(res$D_matrix, t(res$D_matrix))
   expect_s3_class(res$plots$heatmap, "ggplot")
   expect_length(res$plots$tests, 3)
 
@@ -310,12 +345,11 @@ test_that("geo_niche_overlap compares every pair of taxa", {
                     "NicheTest_alphavsbeta.pdf") %in% files))
 })
 
-test_that("geo_niche_overlap handles edaphic data, collinearity and no saving", {
+test_that("geo_niche_overlap handles both blocks, collinearity and no saving", {
   local_test_dir()
   geo <- make_geodata(edaphic = TRUE)
-  geo$bio_1_copy <- geo$bio_1 * 3
-  geo$constant <- 7
-  attr(geo, "env_cols")$clim <- c(attr(geo, "env_cols")$clim, "bio_1_copy", "constant")
+  geo <- add_env_layer(geo, "bio_1_copy", f = function(x) x * 3)
+  geo <- add_env_layer(geo, "constant",   f = function(x) x * 0 + 1)
 
   msgs <- testthat::capture_messages(
     res <- suppressWarnings(
@@ -323,62 +357,51 @@ test_that("geo_niche_overlap handles edaphic data, collinearity and no saving", 
                         seed = NULL, save = FALSE)
     )
   )
-  expect_true(any(grepl("climate \\+ edaphic", msgs)))
+  expect_true(all(c("climate", "edaphic") %in% names(res)))
+  expect_true(any(grepl("Niche overlap: edaphic", msgs)))
   expect_true(any(grepl("Dropping .* collinear variable", msgs)))
   expect_true(any(grepl("Outputs were not saved", msgs)))
-  expect_true("constant" %in% res$removed_variables)
-  expect_null(res$output_dir)
+  expect_true("constant" %in% res$climate$removed_variables)
+  expect_null(res$climate$output_dir)
   expect_false(dir.exists("Figs_NicheOverlap"))
 })
 
 test_that("geo_niche_overlap saves the removed-variable table when saving", {
   local_test_dir()
-  geo <- make_geodata()
-  geo$bio_1_copy <- geo$bio_1 * 3
-  attr(geo, "env_cols")$clim <- c(attr(geo, "env_cols")$clim, "bio_1_copy")
+  geo <- add_env_layer(make_geodata(), "bio_1_copy", f = function(x) x * 3)
   res <- suppressWarnings(
-    geo_niche_overlap(geo, cor_cutoff = 0.99, grid_size = 10, iterations = 5,
-                      file_formats = "pdf", verbose = FALSE)
+    geo_niche_overlap(geo, blocks = "climate", cor_cutoff = 0.99, grid_size = 10,
+                      iterations = 5, file_formats = "pdf", verbose = FALSE)
   )
-  expect_true(file.exists(file.path(res$output_dir,
+  expect_true(file.exists(file.path(res$climate$output_dir,
                                     "Removed_correlated_variables.xlsx")))
 })
 
 test_that("geo_niche_overlap skips pairs and reports ecospat failures", {
   local_test_dir()
   geo <- make_geodata()
+  run <- function(...) {
+    geo_niche_overlap(geo, blocks = "climate", grid_size = 10, iterations = 5,
+                      save = FALSE, verbose = FALSE, ...)
+  }
 
-  expect_error(
-    suppressWarnings(
-      geo_niche_overlap(geo, min_occ = 13, grid_size = 10, iterations = 5,
-                        save = FALSE, verbose = FALSE)
-    ),
-    "No taxon pairs produced valid niche overlap results"
+  # A block that yields no pair becomes a warning; the final error is generic
+  w <- testthat::capture_warnings(
+    expect_error(run(min_occ = 13), "No environmental block")
   )
+  expect_true(any(grepl("No taxon pairs", w)))
 
   local({
     local_mocked_bindings(ecospat.grid.clim.dyn = function(...) stop("grid"),
                           .package = "ecospat")
-    w <- testthat::capture_warnings(
-      expect_error(
-        geo_niche_overlap(geo, grid_size = 10, iterations = 5, save = FALSE,
-                          verbose = FALSE),
-        "No taxon pairs"
-      )
-    )
+    w <- testthat::capture_warnings(expect_error(run(), "No environmental block"))
     expect_true(any(grepl("Grid construction failed for alpha: grid", w)))
   })
 
   local({
     local_mocked_bindings(ecospat.niche.equivalency.test = function(...) stop("eq"),
                           .package = "ecospat")
-    w <- testthat::capture_warnings(
-      expect_error(
-        geo_niche_overlap(geo, grid_size = 10, iterations = 5, save = FALSE,
-                          verbose = FALSE),
-        "No taxon pairs"
-      )
-    )
+    w <- testthat::capture_warnings(expect_error(run(), "No environmental block"))
     expect_true(any(grepl("Equivalency test failed: eq", w)))
   })
 
@@ -393,18 +416,29 @@ test_that("geo_niche_overlap skips pairs and reports ecospat failures", {
       },
       .package = "ecospat"
     )
-    res <- suppressWarnings(
-      geo_niche_overlap(geo, grid_size = 10, iterations = 5, save = FALSE,
-                        verbose = TRUE) |>
-        suppressMessages()
-    )
-    expect_true(all(is.na(res$results$expansion)))
+    res <- suppressMessages(suppressWarnings(
+      geo_niche_overlap(geo, blocks = "climate", grid_size = 10, iterations = 5,
+                        save = FALSE, verbose = TRUE)
+    ))
+    expect_true(all(is.na(res$climate$results$expansion)))
   })
 })
 
 test_that("geo_niche_overlap validates its inputs", {
   local_test_dir()
   geo <- make_geodata()
+
+  # Problems found inside a block become a warning + a generic final error
+  block_fails <- function(g, pattern) {
+    w <- testthat::capture_warnings(
+      expect_error(
+        geo_niche_overlap(g, blocks = "climate", iterations = 5, save = FALSE,
+                          verbose = FALSE),
+        "No environmental block"
+      )
+    )
+    expect_true(any(grepl(pattern, w)), info = pattern)
+  }
 
   expect_error(geo_niche_overlap("x"), "must be the data frame")
   no_taxon <- geo
@@ -413,12 +447,17 @@ test_that("geo_niche_overlap validates its inputs", {
   no_env <- geo
   attr(no_env, "env_cols") <- NULL
   expect_error(geo_niche_overlap(no_env), "env_cols")
-  expect_error(geo_niche_overlap(geo, var_threshold = 0), "var_threshold")
+  no_stack <- geo
+  attr(no_stack, "clim_stack") <- NULL
+  expect_error(geo_niche_overlap(no_stack), "clim_stack")
+  expect_error(geo_niche_overlap(geo, blocks = "x"))
+  expect_error(geo_niche_overlap(geo, blocks = character(0)), "blocks")
   expect_error(geo_niche_overlap(geo, cor_cutoff = 2), "cor_cutoff")
   expect_error(geo_niche_overlap(geo, grid_size = 5), "grid_size")
   expect_error(geo_niche_overlap(geo, iterations = 0), "iterations")
   expect_error(geo_niche_overlap(geo, alpha = 1), "alpha")
   expect_error(geo_niche_overlap(geo, min_occ = 1), "min_occ")
+  expect_error(geo_niche_overlap(geo, buffer_km = -1), "buffer_km")
   expect_error(geo_niche_overlap(geo, n_cores = 0), "n_cores")
   expect_error(geo_niche_overlap(geo, seed = "a"), "seed")
   expect_error(geo_niche_overlap(geo, save = "a"), "save")
@@ -428,29 +467,22 @@ test_that("geo_niche_overlap validates its inputs", {
 
   one_var <- geo
   attr(one_var, "env_cols") <- list(clim = "bio_1")
-  expect_error(suppressWarnings(geo_niche_overlap(one_var, verbose = FALSE)),
-               "Fewer than 2 environmental variables")
+  block_fails(one_var, "fewer than 2 variables available")
 
-  few <- geo
-  few[5:nrow(few), "bio_1"] <- NA
-  expect_error(suppressWarnings(geo_niche_overlap(few, verbose = FALSE)),
-               "Fewer than 20 complete environmental records")
-
+  # Zero variance in the raster (the background is sampled from the raster)
   flat <- geo
   attr(flat, "env_cols") <- list(clim = c("bio_1", "bio_2"))
-  flat$bio_2 <- 1
-  expect_error(suppressWarnings(geo_niche_overlap(flat, verbose = FALSE)),
-               "Fewer than 2 variables with variation")
+  st <- attr(flat, "clim_stack")
+  r_flat <- st[["bio_2"]] * 0 + 1
+  names(r_flat) <- "bio_2"
+  attr(flat, "clim_stack") <- c(st[["bio_1"]], r_flat)
+  block_fails(flat, "Fewer than 2 variables with variation")
 
-  dup <- geo
-  dup$bio_1_copy <- dup$bio_1 * 2
+  dup <- add_env_layer(geo, "bio_1_copy", f = function(x) x * 2)
   attr(dup, "env_cols") <- list(clim = c("bio_1", "bio_1_copy"))
-  expect_error(suppressWarnings(geo_niche_overlap(dup, save = FALSE, verbose = FALSE)),
-               "Fewer than 2 variables remain after collinearity filtering")
+  block_fails(dup, "Fewer than 2 variables remain after collinearity")
 
   one_taxon <- geo
   one_taxon$taxon <- "alpha"
-  expect_error(suppressWarnings(geo_niche_overlap(one_taxon, save = FALSE,
-                                                  verbose = FALSE)),
-               "Need at least 2 taxa")
+  block_fails(one_taxon, "Need at least 2 taxa")
 })

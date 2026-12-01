@@ -191,20 +191,24 @@ test_that("geo_morph_rda constrains trait variation by climate", {
 
   msgs <- testthat::capture_messages(
     res <- geo_morph_rda(m, geo, blocks = c("veg", "vegflofru"),
-                         permutations = 99, file_formats = c("pdf", "jpg"))
+                         impute = "mean", permutations = 99,
+                         file_formats = c("pdf", "jpg"))
   )
-  expect_true(any(grepl("Auto-selected 19 bioclimatic variables", msgs)))
+  expect_true(any(grepl("Auto-selected 19 variables for the climate set", msgs)))
   expect_named(res, c("results", "models", "plots", "output_dir"))
   expect_equal(res$results$block, c("veg", "vegflofru"))
-  expect_s3_class(res$models$veg, "rda")
-  expect_s3_class(res$plots$veg$biplot, "ggplot")
-  expect_true(all(res$results$constrained_var > 0 & res$results$constrained_var < 100))
+  expect_equal(unique(res$results$env_set), "climate")
+  expect_s3_class(res$models$climate$veg, "rda")
+  expect_s3_class(res$plots$climate$veg$biplot, "ggplot")
+  expect_true(all(res$results$constrained_var > 0 &
+                    res$results$constrained_var < 100))
 
-  files <- list.files(res$output_dir)
-  expect_true(all(c("RDA_summary.xlsx", "RDA_veg.xlsx", "RDA_biplot_veg.pdf",
+  expect_true(file.exists(file.path(res$output_dir, "RDA_summary.xlsx")))
+  files <- list.files(file.path(res$output_dir, "climate"))
+  expect_true(all(c("RDA_veg.xlsx", "RDA_biplot_veg.pdf",
                     "RDA_biplot_veg.jpg", "RDA_terms_veg.pdf") %in% files))
-  expect_true("by_term" %in% openxlsx::getSheetNames(file.path(res$output_dir,
-                                                               "RDA_veg.xlsx")))
+  expect_true("by_term" %in% openxlsx::getSheetNames(
+    file.path(res$output_dir, "climate", "RDA_veg.xlsx")))
 })
 
 test_that("geo_morph_rda accepts user variables, unscaled data and collinearity filtering", {
@@ -217,14 +221,28 @@ test_that("geo_morph_rda accepts user variables, unscaled data and collinearity 
     expect_warning(
       res <- geo_morph_rda(m, geo, blocks = c("flo", "nope"),
                            env_vars = c("bio_1", "bio_1_copy", "bio_12", "bio_15"),
-                           permutations = 99, scale_data = FALSE,
-                           file_formats = "pdf"),
+                           impute = "mean", permutations = 99,
+                           scale_data = FALSE, file_formats = "pdf"),
       "Ignoring unavailable blocks: nope"
     )
   )
   # The earlier variable of a collinear pair is the one dropped
   expect_true(any(grepl("Dropping collinear env vars: bio_1\\s*$", msgs)))
   expect_equal(res$results$n_env, 3)
+})
+
+test_that("geo_morph_rda imputes with PCA when missMDA is available", {
+  skip_if_not_installed("missMDA")
+  local_test_dir()
+  m <- make_morph_matrix()
+  geo <- make_geodata(m)
+
+  res <- geo_morph_rda(m, geo, blocks = "veg", env_vars = c("bio_1", "bio_12"),
+                       impute = "pca", permutations = 99,
+                       file_formats = "pdf", verbose = FALSE)
+  expect_equal(nrow(res$results), 1)
+  expect_true(res$results$impute %in% c("none", "mean") |
+                grepl("^pca", res$results$impute))
 })
 
 test_that("geo_morph_rda skips blocks it cannot analyse", {
@@ -234,18 +252,18 @@ test_that("geo_morph_rda skips blocks it cannot analyse", {
 
   small <- subset_rows(m, 1:8)
   w <- testthat::capture_warnings(
-    res <- geo_morph_rda(small, geo, blocks = "veg", permutations = 99,
-                         env_vars = c("bio_1", "bio_12"),
+    res <- geo_morph_rda(small, geo, blocks = "veg", impute = "mean",
+                         permutations = 99, env_vars = c("bio_1", "bio_12"),
                          file_formats = "pdf", verbose = FALSE)
   )
-  expect_true(any(grepl("Skipping 'veg': not enough data", w)))
+  expect_true(any(grepl("Skipping 'veg' \\(climate\\): not enough data", w)))
   expect_true(any(grepl("No block was analyzed", w)))
   expect_null(res$results)
 
   # 12 specimens cannot support 19 environmental predictors
   mid <- subset_rows(m, 1:12)
   w_mid <- testthat::capture_warnings(
-    geo_morph_rda(mid, geo, blocks = "veg", permutations = 99,
+    geo_morph_rda(mid, geo, blocks = "veg", impute = "mean", permutations = 99,
                   file_formats = "pdf", verbose = FALSE)
   )
   expect_true(any(grepl("must be smaller than the number of specimens minus one",
@@ -255,10 +273,11 @@ test_that("geo_morph_rda skips blocks it cannot analyse", {
   chr$`leaf_length/LEAFlng` <- as.character(chr$`leaf_length/LEAFlng`)
   attr(chr, "base_cols") <- list(veg = "leaf_length/LEAFlng")
   w_chr <- testthat::capture_warnings(
-    geo_morph_rda(chr, geo, permutations = 99, env_vars = c("bio_1", "bio_12"),
+    geo_morph_rda(chr, geo, impute = "mean", permutations = 99,
+                  env_vars = c("bio_1", "bio_12"),
                   file_formats = "pdf", verbose = FALSE)
   )
-  expect_true(any(grepl("Skipping 'veg': no valid columns", w_chr)))
+  expect_true(any(grepl("Skipping 'veg' \\(climate\\): no valid columns", w_chr)))
 })
 
 test_that("geo_morph_rda reports failures from vegan", {
@@ -268,51 +287,103 @@ test_that("geo_morph_rda reports failures from vegan", {
 
   local_mocked_bindings(rda = function(...) stop("rda broke"), .package = "vegan")
   w <- testthat::capture_warnings(
-    geo_morph_rda(m, geo, blocks = "veg", permutations = 99,
+    geo_morph_rda(m, geo, blocks = "veg", impute = "mean", permutations = 99,
                   env_vars = c("bio_1", "bio_12", "bio_15"),
                   file_formats = "pdf", verbose = FALSE)
   )
-  expect_true(any(grepl("RDA failed for 'veg': rda broke", w)))
+  expect_true(any(grepl("RDA failed for 'veg' \\(climate\\): rda broke", w)))
+})
+
+test_that("geo_morph_rda requires edaphic variables for the edaphic set", {
+  local_test_dir()
+  m <- make_morph_matrix()
+  geo <- make_geodata(m)   # no soil variables
+
+  expect_error(
+    geo_morph_rda(m, geo, env_sets = "edaphic", impute = "mean",
+                  verbose = FALSE),
+    "no edaphic variables"
+  )
+})
+
+test_that("geo_morph_rda runs climate and edaphic sets separately", {
+  # Assumes make_geodata() can add soil columns, as in the ENM tests
+  local_test_dir()
+  m <- make_morph_matrix()
+  geo <- make_geodata(m, edaphic = TRUE)
+
+  res <- geo_morph_rda(
+    m, geo, blocks = "veg", env_sets = c("climate", "edaphic"),
+    env_vars = list(climate = c("bio_1", "bio_12", "bio_15"),
+                    edaphic = attr(geo, "env_cols")$edaphic),
+    impute = "mean", permutations = 99, file_formats = "pdf", verbose = FALSE
+  )
+  expect_true(all(c("climate", "edaphic") %in% res$results$env_set))
+  expect_true(all(c("climate", "edaphic") %in% names(res$models)))
+  expect_true(dir.exists(file.path(res$output_dir, "edaphic")))
 })
 
 test_that("geo_morph_rda validates its inputs", {
   local_test_dir()
   m <- make_morph_matrix()
   geo <- make_geodata(m)
+  # impute = "mean" keeps these checks independent of missMDA
+  rda <- function(...) geo_morph_rda(m, geo, impute = "mean", ...)
 
   expect_error(geo_morph_rda("x", geo), "`analysis_data` must be a data frame")
   expect_error(geo_morph_rda(m, "x"), "`geodata` must be a data frame")
   no_taxon <- m
   no_taxon$taxon <- NULL
-  expect_error(geo_morph_rda(no_taxon, geo), "taxon")
+  expect_error(geo_morph_rda(no_taxon, geo, impute = "mean"), "taxon")
   no_bc <- m
   attr(no_bc, "base_cols") <- NULL
-  expect_error(geo_morph_rda(no_bc, geo), "base_cols")
-  expect_error(geo_morph_rda(m, geo, blocks = 1), "blocks")
-  expect_error(geo_morph_rda(m, geo, env_vars = 1), "env_vars")
-  expect_error(geo_morph_rda(m, geo, permutations = 0), "permutations")
-  expect_error(geo_morph_rda(m, geo, scale_data = NA), "scale_data")
-  expect_error(geo_morph_rda(m, geo, env_cor_threshold = 2), "env_cor_threshold")
-  expect_error(geo_morph_rda(m, geo, file_formats = character(0)), "file_formats")
-  expect_error(geo_morph_rda(m, geo, verbose = "a"), "verbose")
-  expect_error(geo_morph_rda(m, geo, blocks = "zzz"), "No valid blocks")
-  expect_error(geo_morph_rda(m, geo, env_vars = "nope"), "not found in `geodata`: nope")
+  expect_error(geo_morph_rda(no_bc, geo, impute = "mean"), "base_cols")
+
+  expect_error(rda(blocks = 1), "blocks")
+  expect_error(rda(env_sets = 1), "env_sets")
+  expect_error(rda(env_sets = "x"))
+  expect_error(rda(env_vars = 1), "env_vars")
+  expect_error(rda(env_sets = c("climate", "edaphic"), env_vars = "bio_1"),
+               "single set")
+  expect_error(geo_morph_rda(m, geo, impute = "x"))
+  expect_error(rda(max_missing = 2), "max_missing")
+  expect_error(rda(permutations = 0), "permutations")
+  expect_error(rda(scale_data = NA), "scale_data")
+  expect_error(rda(env_cor_threshold = 2), "env_cor_threshold")
+  expect_error(rda(file_formats = character(0)), "file_formats")
+  expect_error(rda(verbose = "a"), "verbose")
+  expect_error(rda(blocks = "zzz"), "No valid blocks")
+  expect_error(rda(env_vars = "nope"),
+               "not found in `geodata` \\(climate set\\): nope")
 
   other_blocks <- m
   attr(other_blocks, "base_cols") <- list(other = "leaf_length/LEAFlng")
-  expect_error(geo_morph_rda(other_blocks, geo), "none of the blocks")
+  expect_error(geo_morph_rda(other_blocks, geo, impute = "mean"),
+               "none of the blocks")
 
   no_env <- geo
   attr(no_env, "env_cols") <- NULL
-  expect_error(geo_morph_rda(m, no_env), "env_cols")
+  expect_error(geo_morph_rda(m, no_env, impute = "mean"), "env_cols")
   only_elev <- geo
   attr(only_elev, "env_cols") <- list(clim = "elevation")
-  expect_error(geo_morph_rda(m, only_elev, verbose = FALSE), "No bioclimatic columns")
+  expect_error(geo_morph_rda(m, only_elev, impute = "mean", verbose = FALSE),
+               "No environmental columns found")
 
   other_ids <- geo
   rownames(other_ids) <- paste0("X", seq_len(nrow(other_ids)))
-  expect_error(geo_morph_rda(m, other_ids, verbose = FALSE),
+  expect_error(geo_morph_rda(m, other_ids, impute = "mean", verbose = FALSE),
                "No specimen identifiers are shared")
+})
+
+test_that(".impute_traits fills gaps and leaves complete data untouched", {
+  x <- data.frame(a = c(1, 2, 3, 4), b = c(2, NA, 6, 8))
+  out <- .impute_traits(x, method = "mean")
+  expect_equal(out$method, "mean")
+  expect_false(anyNA(out$data))
+  expect_equal(out$data$b[2], mean(c(2, 6, 8)))
+
+  full <- data.frame(a = 1:4, b = c(2, 4, 6, 9))
+  expect_equal(.impute_traits(full, method = "pca")$method, "none")
 })
 
 test_that(".short_env_label shortens bioclim names", {

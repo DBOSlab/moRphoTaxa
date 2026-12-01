@@ -82,7 +82,7 @@
 
   <g font-size="13.5">
     <rect x="60" y="372" width="170" height="58" rx="10" fill="#FFFFFF" stroke="#ADB5BD" stroke-width="1.5"/>
-    <text x="145" y="397" text-anchor="middle" fill="#1E5631" font-weight="600">traits_database</text>
+    <text x="145" y="397" text-anchor="middle" fill="#1E5631" font-weight="600">morph_trait_data()</text>
     <text x="145" y="416" text-anchor="middle" fill="#6C757D" font-size="11">trait names &amp; codes</text>
 
     <rect x="270" y="372" width="210" height="58" rx="10" fill="#FFFFFF" stroke="#ADB5BD" stroke-width="1.5"/>

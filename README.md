@@ -116,13 +116,13 @@ When a non-angiosperm preset (`"bryophyta"`, `"lycopodiopsida"`,
 default traits are automatically excluded, since they do not apply to
 those lineages.
 
-The bundled `traits_database` data frame documents every trait currently
-implemented — full name, abbreviated code, trait type
-(qualitative/quantitative), and the preset it belongs to — and can be
+The `morph_trait_data()` function returns a data frame documenting every trait
+currently implemented (full name, abbreviated code, trait type
+(qualitative/quantitative), and the preset it belongs to), and can be
 inspected before building a matrix:
 
 ``` r
-data(traits_database)
+traits_database <- morph_trait_data()
 unique(traits_database$trait_scope)
 subset(traits_database, trait_scope == "passifloraceae")
 ```

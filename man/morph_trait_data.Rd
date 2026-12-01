@@ -67,7 +67,7 @@ table(
 
 }
 \seealso{
-\code{\link[=morph_add_traits]{morph_add_traits()}}, \link{traits_database}
+\code{\link[=morph_add_traits]{morph_add_traits()}}
 }
 \author{
 João Dornelas & Domingos Cardoso

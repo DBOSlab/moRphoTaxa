@@ -1,18 +1,27 @@
-# Tests for data preparation: traits_database, morph_add_traits(),
+# Tests for data preparation: morph_trait_data(), morph_add_traits(),
 # fill_missing_traits(), morph_matrix_setting() and .pick_name()
 
 #_______________________________________________________________________________
-# traits_database ####
+# morph_trait_data() ####
 
-test_that("traits_database has the documented structure", {
-  data("traits_database", package = "moRphoTaxa", envir = environment())
-  expect_s3_class(traits_database, "data.frame")
-  expect_named(traits_database,
-               c("trait_type", "trait_scope", "trait_name", "trait_code"))
-  expect_gt(nrow(traits_database), 0)
-  expect_true(all(traits_database$trait_type %in% c("qualitative", "quantitative")))
-  expect_true("default" %in% traits_database$trait_scope)
-  expect_false(anyNA(traits_database$trait_code))
+test_that("morph_trait_data returns the documented structure", {
+  db <- morph_trait_data()
+
+  expect_s3_class(db, "data.frame")
+  expect_named(db, c("trait_type", "trait_scope", "trait_name", "trait_code"))
+  expect_gt(nrow(db), 0)
+  expect_true(all(db$trait_type %in% c("qualitative", "quantitative")))
+  expect_true(all(c("qualitative", "quantitative") %in% db$trait_type))
+  expect_true("default" %in% db$trait_scope)
+  expect_false(anyNA(db))
+  expect_true(all(nzchar(db$trait_name)))
+  expect_true(all(nzchar(db$trait_code)))
+  expect_equal(rownames(db), as.character(seq_len(nrow(db))))
+})
+
+test_that("morph_trait_data includes taxon-specific presets", {
+  db <- morph_trait_data()
+  expect_gt(length(setdiff(unique(db$trait_scope), "default")), 0)
 })
 
 #_______________________________________________________________________________
