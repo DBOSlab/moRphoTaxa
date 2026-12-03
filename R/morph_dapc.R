@@ -181,17 +181,12 @@
 #' }
 #'
 #' @importFrom stats prcomp var setNames
-#' @importFrom adegenet dapc
 #' @importFrom ggplot2 aes element_blank element_text facet_grid geom_col
 #'   geom_hline geom_point geom_vline ggplot labs scale_color_manual
 #'   scale_fill_manual scale_y_continuous stat_ellipse theme theme_bw vars
 #' @importFrom rlang .data
 #' @importFrom cowplot save_plot
-#' @importFrom viridis viridis
 #' @importFrom openxlsx write.xlsx
-#' @importFrom tidyr pivot_longer
-#' @importFrom dplyr arrange desc
-#' @importFrom tidyselect all_of
 #' @importFrom grid unit
 #'
 #' @export
@@ -271,6 +266,8 @@ species_all <- stats::setNames(
   as.character(analysis_data$taxon),
   rownames(analysis_data)
 )
+
+.check_suggested("adegenet", "morph_dapc")
 
 # ---- Output folder ------------------------------------------------------------
 
@@ -461,7 +458,7 @@ color_vector <- attr(analysis_data, "taxon_colors")
 if (is.null(color_vector)) {
 
   color_vector <- stats::setNames(
-    viridis::viridis(n_groups),
+    viridisLite::viridis(n_groups),
     levels(groups)
   )
 
@@ -476,7 +473,7 @@ if (is.null(color_vector)) {
     )
     color_vector <- c(
       color_vector,
-      stats::setNames(viridis::viridis(length(missing_sp)), missing_sp)
+      stats::setNames(viridisLite::viridis(length(missing_sp)), missing_sp)
     )
   }
 
@@ -535,16 +532,19 @@ proba_df <- as.data.frame(dapc_res$posterior)
 proba_df$id <- rownames(proba_df)
 proba_df$group <- as.character(groups)
 
-proba_long <- tidyr::pivot_longer(
-  proba_df,
-  cols = -tidyselect::all_of(c("id", "group")),
-  names_to = "assigned_group",
-  values_to = "probability"
+prob_cols <- setdiff(names(proba_df), c("id", "group"))
+proba_long <- data.frame(
+  id = rep(proba_df$id, each = length(prob_cols)),
+  group = rep(proba_df$group, each = length(prob_cols)),
+  assigned_group = rep(prob_cols, times = nrow(proba_df)),
+  probability = as.vector(t(as.matrix(proba_df[prob_cols]))),
+  stringsAsFactors = FALSE
 )
-proba_long <- dplyr::arrange(
-  proba_long,
-  .data[["group"]], dplyr::desc(.data[["probability"]])
-)
+proba_long <- proba_long[
+  order(proba_long$group, -proba_long$probability, method = "radix"), ,
+  drop = FALSE
+]
+rownames(proba_long) <- NULL
 
 proba_long$id <- factor(
   proba_long$id,

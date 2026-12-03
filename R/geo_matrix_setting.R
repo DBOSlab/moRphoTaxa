@@ -178,7 +178,6 @@
 #' @importFrom openxlsx read.xlsx
 #' @importFrom stats complete.cases
 #' @importFrom terra vect extract rast resample
-#' @importFrom geodata worldclim_global soil_world
 #'
 #' @export
 
@@ -226,6 +225,8 @@ if (!is.character(data_path) || length(data_path) != 1L) {
 if (!is.logical(verbose) || length(verbose) != 1L) {
   stop("`verbose` must be TRUE or FALSE.")
 }
+
+.check_suggested("geodata", "geo_matrix_setting")
 
 # ---- Read occurrence data ----------------------------------------------------
 

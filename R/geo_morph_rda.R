@@ -278,7 +278,6 @@
 #' @importFrom utils combn
 #' @importFrom vegan rda anova.cca scores RsquareAdj
 #' @importFrom openxlsx write.xlsx
-#' @importFrom viridis viridis
 #' @importFrom rlang .data
 #' @importFrom grid arrow unit
 #' @importFrom ggplot2 ggplot aes geom_point geom_segment geom_text geom_col
@@ -759,7 +758,7 @@ if (!is.null(taxon_colors) && all(taxa_present %in% names(taxon_colors))) {
   color_vector <- taxon_colors[taxa_present]
 } else {
   color_vector <- stats::setNames(
-    viridis::viridis(length(taxa_present)),
+    viridisLite::viridis(length(taxa_present)),
     taxa_present
   )
 }

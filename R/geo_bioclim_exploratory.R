@@ -143,8 +143,6 @@
 #' @importFrom ggplot2 ggplot aes geom_col geom_tile geom_text geom_line
 #' @importFrom ggplot2 geom_point coord_flip labs theme_bw theme
 #' @importFrom ggplot2 element_text element_blank scale_fill_gradient2
-#' @importFrom viridis scale_fill_viridis viridis
-#' @importFrom reshape2 melt
 #' @importFrom cowplot plot_grid save_plot
 #' @importFrom openxlsx createWorkbook addWorksheet writeData addStyle
 #' @importFrom openxlsx createStyle saveWorkbook
@@ -285,7 +283,10 @@ p_variance <- ggplot2::ggplot(
   )
 ) +
   ggplot2::geom_col(width = 0.7) +
-  viridis::scale_fill_viridis(option = "plasma", direction = -1, guide = "none") +
+  ggplot2::scale_fill_gradientn(
+    colours = viridisLite::viridis(256, option = "plasma", direction = -1),
+    guide = "none"
+  ) +
   ggplot2::coord_flip() +
   ggplot2::labs(
     title = "Variance per bioclimatic variable",
@@ -300,8 +301,10 @@ p_variance <- ggplot2::ggplot(
   )
 
 cor_mat <- stats::cor(bio_matrix, use = "pairwise.complete.obs")
-cor_melt <- reshape2::melt(cor_mat)
+cor_melt <- as.data.frame(as.table(cor_mat), stringsAsFactors = FALSE)
 names(cor_melt) <- c("Var1", "Var2", "r")
+cor_melt$Var1 <- factor(cor_melt$Var1, levels = rownames(cor_mat))
+cor_melt$Var2 <- factor(cor_melt$Var2, levels = colnames(cor_mat))
 
 p_cor <- ggplot2::ggplot(
   cor_melt,
@@ -310,7 +313,10 @@ p_cor <- ggplot2::ggplot(
   ggplot2::geom_tile(colour = "white", linewidth = 0.3) +
   ggplot2::geom_text(ggplot2::aes(label = round(.data$r, 1)),
                      size = 2.2, colour = "white") +
-  viridis::scale_fill_viridis(option = "inferno", limits = c(-1, 1), name = "r") +
+  ggplot2::scale_fill_gradientn(
+    colours = viridisLite::viridis(256, option = "inferno"),
+    limits = c(-1, 1), name = "r"
+  ) +
   ggplot2::labs(
     title = "Bioclimatic variable correlation matrix",
     subtitle = paste0("Variables with |r| > ", cor_threshold, " are largely redundant"),
@@ -348,7 +354,10 @@ p_scree <- ggplot2::ggplot(eig_df, ggplot2::aes(x = .data$PC)) +
   ggplot2::geom_line(ggplot2::aes(y = .data$cumulative, group = 1),
                      colour = "red", linewidth = 0.7) +
   ggplot2::geom_point(ggplot2::aes(y = .data$cumulative), colour = "red", size = 2) +
-  viridis::scale_fill_viridis(option = "plasma", direction = -1, guide = "none") +
+  ggplot2::scale_fill_gradientn(
+    colours = viridisLite::viridis(256, option = "plasma", direction = -1),
+    guide = "none"
+  ) +
   ggplot2::labs(
     title = "Scree plot - PCA on bioclimatic variables",
     subtitle = "Bars = % variance per PC  |  Red = cumulative",
@@ -362,7 +371,7 @@ p_scree <- ggplot2::ggplot(eig_df, ggplot2::aes(x = .data$PC)) +
   )
 
 # Variable biplot
-.quiet_load_namespaces("factoextra")
+.check_suggested("factoextra", "geo_bioclim_exploratory")
 p_biplot <- factoextra::fviz_pca_var(
   pca_res,
   col.var = "contrib",
@@ -429,7 +438,7 @@ taxon_colors <- attr(geodata, "taxon_colors")
 taxa_present <- sort(unique(scatter_data$taxon))
 
 if (is.null(taxon_colors)) {
-  taxon_colors <- stats::setNames(viridis::viridis(length(taxa_present)), taxa_present)
+  taxon_colors <- stats::setNames(viridisLite::viridis(length(taxa_present)), taxa_present)
 } else {
   taxon_colors <- taxon_colors[taxa_present]
 }

@@ -170,7 +170,6 @@
 #'   scale_fill_manual stat_ellipse theme theme_bw
 #' @importFrom rlang .data
 #' @importFrom cowplot save_plot
-#' @importFrom viridis viridis
 #' @importFrom openxlsx write.xlsx
 #'
 #' @export
@@ -428,7 +427,7 @@ color_vector <- attr(analysis_data, "taxon_colors")
 if (is.null(color_vector)) {
 
   color_vector <- stats::setNames(
-    viridis::viridis(n_groups),
+    viridisLite::viridis(n_groups),
     levels(groups)
   )
 
@@ -443,7 +442,7 @@ if (is.null(color_vector)) {
     )
     color_vector <- c(
       color_vector,
-      stats::setNames(viridis::viridis(length(missing_sp)), missing_sp)
+      stats::setNames(viridisLite::viridis(length(missing_sp)), missing_sp)
     )
   }
 

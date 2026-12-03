@@ -2,224 +2,157 @@
 % Please edit documentation in R/morph_lda.R
 \name{morph_lda}
 \alias{morph_lda}
-\title{Linear discriminant analysis of morphological trait blocks}
+\title{Linear discriminant analysis of morphological trait blocks, with
+cross-validated classification}
 \usage{
 morph_lda(
   analysis_data,
   lda_blocks = "all",
-  lda_group = "taxon",
   lda_lds = c("LD1", "LD2"),
   lda_ellipse = 0.95,
   lda_min_n = 3,
   lda_impute = c("mean", "group_mean"),
+  lda_cv = TRUE,
+  lda_perm = 999,
   save_xlsx = TRUE,
   file_formats = c("pdf", "jpeg"),
   verbose = TRUE
 )
 }
 \arguments{
-\item{analysis_data}{A numeric data frame containing morphological traits
-as columns and specimens as rows, with \code{id} and \code{taxon} columns and
-specimen identifiers as row names. Typically the object returned by
-\code{\link[=morph_matrix_setting]{morph_matrix_setting()}}. If it carries a \code{"taxon_colors"} attribute and
-\code{lda_group = "taxon"}, those colours are reused; otherwise a \code{viridis}
-palette is generated automatically.}
+\item{analysis_data}{A data frame as returned by \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}.}
 
-\item{lda_blocks}{Character. Either \code{"all"}, to run LDA on every
-individual block in \code{base_cols} plus all pairwise and full combinations of
-these blocks, or a character vector naming one or more blocks in
-\code{base_cols} to analyze individually. Default is \code{"all"}.}
+\item{lda_blocks}{\code{"all"} (default) or a character vector of block names.}
 
-\item{lda_group}{Character string naming the column of \code{analysis_data} to
-discriminate between. Default is \code{"taxon"}.}
+\item{lda_lds}{Discriminant axes to plot, length 1 or 2. Default
+\code{c("LD1", "LD2")}.}
 
-\item{lda_lds}{Character vector of length 1 or 2 naming the discriminant
-axes to plot, e.g. \code{c("LD1", "LD2")} (default). Falls back to the first
-available axis or axes when a block does not have enough discriminant
-functions for what is requested.}
+\item{lda_ellipse}{Confidence level of the ellipses on two-dimensional
+scores plots. Default \code{0.95}.}
 
-\item{lda_ellipse}{Numeric between 0 and 1. Confidence level of the
-ellipses drawn on the two-dimensional scores plot. Default is \code{0.95}.
-Unused when only one discriminant axis is available for a block.}
+\item{lda_min_n}{Minimum specimens per group within a block. Default \code{3}.}
 
-\item{lda_min_n}{Integer. Minimum number of specimens a group must have,
-within a given block, to be retained. Groups with fewer specimens are
-dropped before fitting. Default is \code{3}.}
+\item{lda_impute}{\code{"mean"} (default) or \code{"group_mean"}.}
 
-\item{lda_impute}{Character string, \code{"mean"} (default) or \code{"group_mean"},
-controlling how missing trait values are imputed before fitting (see
-Details).}
+\item{lda_cv}{Logical. Run the cross-validated classification, permutation
+test and posterior table. Default \code{TRUE}.}
 
-\item{save_xlsx}{Logical. If \code{TRUE} (default), writes spreadsheets of
-specimen scores, trait loadings, and the combined block summary to the
-output directory.}
+\item{lda_perm}{Number of label permutations for the cross-validation
+test; \code{0} skips the test. Ignored when \code{lda_cv = FALSE}. Default \code{999}.}
 
-\item{file_formats}{Character vector specifying which image formats to
-save. One or more of \code{"pdf"} and \code{"jpeg"}. Default is
-\code{c("pdf", "jpeg")}.}
+\item{save_xlsx}{Write spreadsheets. Default \code{TRUE}.}
 
-\item{verbose}{Logical. If \code{TRUE} (default), prints progress messages,
-dropped groups, per-block summaries, skipped blocks, and the output
-directory to the console.}
+\item{file_formats}{\code{"pdf"} and/or \code{"jpeg"}. Default both.}
+
+\item{verbose}{Print progress and per-block results. Default \code{TRUE}.}
 }
 \value{
-Invisibly returns a summary data frame with one row per analyzed block, or
-\code{NULL} if no block could be analyzed. The columns are:
-\describe{
-\item{\code{block}}{Name of the trait block.}
-\item{\code{group}}{The grouping variable discriminated between (\code{lda_group}).}
-\item{\code{n}}{Number of specimens entering the LDA.}
-\item{\code{n_groups}}{Number of group levels retained.}
-\item{\code{n_lds}}{Number of discriminant functions available.}
-\item{\code{ld1_var}}{Percentage of between-group variance explained by the
-first discriminant axis.}
-}
-
-The function is also called for its side effects: scores and loadings
-plots, and (when \code{save_xlsx = TRUE}) spreadsheets, are written to disk for
-each analyzed trait block.
+Invisibly, a data frame with one row per block (or \code{NULL}): \code{block},
+\code{n}, \code{n_traits}, \code{n_groups}, \code{n_lds}, \code{ld1_var}, \code{n_imputed},
+\code{acc_resub}, \code{cv_scheme}, \code{acc_cv}, \code{bal_acc_cv}, \code{p_perm},
+\code{n_misclassified}, \code{n_uncertain}, \code{n_cc}, \code{acc_cv_cc}, \code{bal_acc_cv_cc}.
+The attribute \code{"details"} holds, per block, the confusion matrix, the
+posterior table and the permutation null, e.g.
+\code{attr(out, "details")[["veg"]]$posteriors}.
 }
 \description{
 Performs linear discriminant analysis (LDA) on morphological trait blocks
 derived from a morphometric matrix, and generates a standard set of
-diagnostic figures and tables for each trait block analyzed. The function
-is designed to work directly on the objects produced by
-\code{\link[=morph_matrix_setting]{morph_matrix_setting()}}.
+diagnostic figures and tables for each block. Designed to work directly on
+the objects produced by \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}.
 
-For each requested trait block, the function imputes missing trait values,
-standardizes the traits, fits an LDA with \code{\link[MASS:lda]{MASS::lda()}} against a chosen
-grouping variable, saves a scatterplot of specimens on the requested
-discriminant axes with confidence ellipses per group, saves a bar plot of
-trait loadings on the first discriminant axis, and saves the specimen
-scores and trait loadings to spreadsheets.
+For each block, the function imputes missing trait values, standardizes the
+traits, fits an LDA with \code{\link[MASS:lda]{MASS::lda()}} against the grouping column, and
+saves a scores plot, a loadings plot and spreadsheets.
+
+With \code{lda_cv = TRUE} (default) it also estimates how well specimens can be
+\emph{predicted} by the discriminant function, which is the evidence that groups
+are separable rather than merely different in the training data: a
+cross-validated confusion matrix, accuracy and balanced accuracy, a
+permutation test, and the cross-validated posterior probability of every
+specimen.
 }
 \details{
-\code{morph_lda()} expects \code{analysis_data} as produced by
-\code{\link[=morph_matrix_setting]{morph_matrix_setting()}}: a numeric data frame with \code{id} and \code{taxon}
-columns plus one column per morphological trait, with specimen IDs as row
-names. The trait blocks (\code{"veg"}, \code{"flo"}, \code{"fru"}, or any subset thereof)
-are not passed in separately — they are read directly from the
-\code{"base_cols"} attribute that \code{\link[=morph_matrix_setting]{morph_matrix_setting()}} attaches to
-\code{analysis_data}. If \code{analysis_data} has no \code{"base_cols"} attribute (e.g.
-it was not built with \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}, or the attribute was
-dropped by an intervening subsetting operation), the function stops with an
-informative error.
+\code{analysis_data} must come from \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}; trait blocks are
+read from its \code{"base_cols"} attribute. The groups discriminated are those
+of the grouping column chosen with \code{taxon_col} in \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}
+(species, morphotype or any other a priori grouping), so the grouping is
+defined when the matrix is built, not here. \code{lda_blocks = "all"} runs every
+block and every combination of blocks; a character vector runs only the
+named blocks. Within each block, specimens with a missing group or with no
+trait observed are removed, groups with fewer than \code{lda_min_n} specimens
+are dropped, and the block is skipped if fewer than 2 groups remain.
 
-The \code{lda_blocks} argument controls which trait sets are analyzed:
+\strong{Imputation.} Missing trait values are imputed with the trait mean
+(\code{lda_impute = "mean"}) or the specimen's group mean (\code{"group_mean"}). The
+latter uses group identity to fill traits before predicting group identity
+and can inflate separation. Traits that are constant after imputation are
+dropped and the rest are centered and scaled.
 
-\itemize{
-\item \code{"all"}: runs LDA on each individual block in \code{base_cols}
-(typically \code{"veg"}, \code{"flo"}, \code{"fru"}), as well as on every pairwise and
-full combination of these blocks (\code{"vegflo"}, \code{"vegfru"}, \code{"flofru"},
-\code{"vegflofru"}). Combinations whose source blocks are absent from
-\code{base_cols} are silently skipped;
-\item a character vector naming one or more blocks in \code{base_cols}: runs
-LDA only on the requested block(s), individually.
-}
+\strong{Cross-validation.} Each specimen is held out in turn (leave-one-out)
+and classified by an LDA fitted on the remaining specimens. With
+\code{lda_impute = "mean"} the imputation does not use group labels and LDA
+classifications do not depend on how traits are centred or scaled, so
+the leave-one-out is computed exactly in closed form (a rank-one update of
+the pooled within-group covariance for each held-out specimen), which is
+orders of magnitude faster than refitting the model n times. With
+\code{"group_mean"} the imputation uses group identity, so it is redone inside
+every fold from the training specimens only (held-out specimens are imputed
+with the training mean); this is much slower. Specimens are treated as
+independent; if several come from the same population or individual, the
+estimates will be optimistic. The reported estimates are \code{acc_cv} and
+\code{bal_acc_cv}; \code{acc_resub} (accuracy on the training data) is
+optimistic, and a warning is issued when the number of traits approaches
+the number of specimens.
 
-The grouping variable discriminated between is read from the column of
-\code{analysis_data} named in \code{lda_group} — by default \code{"taxon"}, the grouping
-column that \code{\link[=morph_matrix_setting]{morph_matrix_setting()}} always attaches. Passing any other
-name only works if that column has been added to \code{analysis_data}
-beforehand; \code{morph_lda()} does not read from any other object. Within
-each block, specimens with a missing value for \code{lda_group} are removed,
-as are specimens with no observation for any trait in the block; group
-levels with fewer than \code{lda_min_n} remaining specimens are then dropped
-(with a message naming them), since a group needs enough specimens to
-contribute a stable within-group covariance estimate. The block is
-skipped with a warning if fewer than 2 group levels remain after this
-filtering, or if no trait varies among the retained specimens.
+\strong{Permutation test.} Group labels are shuffled among specimens \code{lda_perm}
+times, the whole cross-validation is repeated, and the observed
+cross-validated balanced accuracy is compared with this null distribution.
+\verb{p = (1 + #\{null >= observed\}) / (1 + lda_perm)}, so the smallest possible
+value is \code{1 / (1 + lda_perm)} (0.001 with 999 permutations; report it as
+\code{p <= 0.001}). Call \code{set.seed()} beforehand for reproducible results.
 
-LDA requires complete cases. Remaining missing values are imputed
-trait-by-trait according to \code{lda_impute}: \code{"mean"} (default) fills a
-trait's missing values with that trait's overall mean across all retained
-specimens, matching the behaviour of the original analysis script;
-\code{"group_mean"} fills them with the mean of the specimen's own group
-instead, which is usually preferable for discriminant analysis since a
-trait that is systematically higher or lower in one group is not pulled
-toward the grand mean for the specimens missing it — but note this uses
-group identity to fill in trait values before fitting a model that
-predicts group identity from those same traits, so it can make group
-separation look better than it would from complete data alone, and is
-best treated with that caveat when a block has substantial missingness.
-If a group has no non-missing values for a trait at all, that trait's
-overall mean is used for that group's specimens instead, with a warning.
-Traits that are constant among the retained specimens after imputation
-are then dropped, since they cannot contribute to group separation; the
-remaining traits are centered and scaled with \code{\link[base:scale]{base::scale()}} before
-fitting, so that loadings are comparable across traits measured in
-different units.
+\strong{Posterior probabilities.} Specimens that are misclassified, or whose
+largest cross-validated posterior is below 0.90, are flagged \code{uncertain};
+the full table is saved so any other threshold can be applied afterwards.
 
-Taxon colours are taken from the \code{"taxon_colors"} attribute attached to
-\code{analysis_data} by \code{\link[=morph_matrix_setting]{morph_matrix_setting()}} when \code{lda_group = "taxon"},
-so that groups keep the same colour used in other plots (e.g.
-\code{\link[=morph_pca]{morph_pca()}}, \code{\link[=morph_kmeans]{morph_kmeans()}}). If this attribute is missing, lacks an
-entry for a group present in a given block, or \code{lda_group} is not
-\code{"taxon"}, colours are generated automatically from the \code{viridis}
-palette for the groups analyzed, with a warning in the first two cases.
+\strong{Complete-case check.} If some specimens had values imputed, the
+cross-validation is also run on complete cases only (\code{n_cc}, \code{acc_cv_cc},
+\code{bal_acc_cv_cc}) to show whether imputation affects the result.
 
-\code{lda_lds} names the discriminant axes to plot (default \code{c("LD1", "LD2")}).
-If a block yields fewer discriminant functions than requested — which
-happens whenever the number of retained groups or traits is small, since
-at most \code{min(n_groups - 1, n_traits)} axes exist — the function falls
-back to the first two available axes (or the only one) and reports this.
-When only one discriminant axis is available (the common case of exactly
-two groups), a scatterplot with ellipses cannot be drawn in two
-dimensions; the function instead saves a one-dimensional density plot of
-that axis, with one curve per group and a rug of individual scores, so
-the block still produces a usable figure rather than a degenerate one.
-
-Output files are written to a date-specific directory inside \code{Figs.LDA}.
-For each analyzed block, a scores scatterplot (or density plot, in the
-single-axis case), a loadings bar plot for the first discriminant axis,
-and — when \code{save_xlsx = TRUE} — spreadsheets of specimen scores and
-trait loadings, are saved with names prefixed \code{"LDA_plot_"},
-\code{"LDA_loadings_"} and \code{"LDA_scores_"}/\code{"LDA_loadings_"} respectively and
-suffixed by the block name and \code{lda_group}. A single \code{"LDA_summary.xlsx"}
-combining the summary rows of all analyzed blocks is written once every
-block has been processed.
+Output files go to a date-specific directory inside \code{Figs.LDA}: scores,
+loadings and (with \code{lda_cv}) permutation-null plots, spreadsheets of scores
+(\verb{LDA_scores_*}), loadings (\verb{LDA_loadings_*}) and cross-validation results
+(\verb{LDA_cv_*}, sheets \code{Summary}, \code{Confusion}, \code{Posteriors}), and a combined
+\code{LDA_summary.xlsx}.
 }
 \examples{
 \dontrun{
-# Build the morphometric matrix
 res <- morph_matrix_setting(
   xlsx_path = "output_data/all_data.xlsx",
-  taxon_col = "taxon",
+  taxon_col = "species",
   trait_name_type = "code",
   veg_first = "petiole_length/PETIlng",
   flo_first = "inflorescence_length/INFLlng",
   fru_first = "fruit_stipe_length/FRSTlng"
 )
 
-# LDA of taxon identity for every individual block and every combination
-lda_summary <- morph_lda(
-  analysis_data = res,
-  lda_blocks = "all"
-)
+set.seed(42)
+out <- morph_lda(res, lda_blocks = "veg")
+out
 
-lda_summary
+# Only the descriptive LDA, no cross-validation
+morph_lda(res, lda_blocks = "veg", lda_cv = FALSE)
 
-# Vegetative block only, with group-mean imputation
-morph_lda(
-  analysis_data = res,
-  lda_blocks = "veg",
-  lda_impute = "group_mean"
-)
+# More permutations for the final run
+morph_lda(res, lda_blocks = "veg", lda_perm = 9999)
 
-# Discriminate a different grouping column added beforehand
-res$locality <- specimen_localities[rownames(res)]
-morph_lda(
-  analysis_data = res,
-  lda_group = "locality"
-)
+# Misclassified or low-confidence specimens
+subset(attr(out, "details")[["veg"]]$posteriors, uncertain)
 }
 
 }
 \seealso{
-\code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
-\code{\link[=morph_pca]{morph_pca()}},
-\code{\link[=morph_kmeans]{morph_kmeans()}},
-\code{\link[=morph_nmm]{morph_nmm()}},
-\code{\link[=morph_anova]{morph_anova()}},
-\code{\link[=morph_kruskal]{morph_kruskal()}}
+\code{\link[=morph_matrix_setting]{morph_matrix_setting()}}, \code{\link[=morph_pca]{morph_pca()}}, \code{\link[=morph_kmeans]{morph_kmeans()}}, \code{\link[=morph_nmm]{morph_nmm()}},
+\code{\link[=morph_anova]{morph_anova()}}, \code{\link[=morph_kruskal]{morph_kruskal()}}
 }

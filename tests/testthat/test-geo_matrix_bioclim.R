@@ -25,6 +25,7 @@ mock_geodata_downloads <- function(env = parent.frame(), soil_fail = character(0
 # geo_matrix_setting() ####
 
 test_that("geo_matrix_setting extracts climate and soil values for each record", {
+  skip_if_not_installed("geodata")
   local_test_dir()
   write_raw_xlsx("raw.xlsx")
   mock_geodata_downloads()
@@ -52,6 +53,7 @@ test_that("geo_matrix_setting extracts climate and soil values for each record",
 })
 
 test_that("geo_matrix_setting skips edaphic data on request or failure", {
+  skip_if_not_installed("geodata")
   local_test_dir()
   write_raw_xlsx("raw.xlsx", with_id = TRUE)
   mock_geodata_downloads(soil_fail = c("clay", "silt"))
@@ -79,6 +81,8 @@ test_that("geo_matrix_setting skips edaphic data on request or failure", {
 })
 
 test_that("geo_matrix_setting validates its inputs", {
+  skip_if_not_installed("factoextra")
+  skip_if_not_installed("geodata")
   local_test_dir()
   write_raw_xlsx("raw.xlsx")
   mock_geodata_downloads()
@@ -107,6 +111,7 @@ test_that("geo_matrix_setting validates its inputs", {
 # geo_bioclim_exploratory() ####
 
 test_that("geo_bioclim_exploratory ranks bioclimatic variables", {
+  skip_if_not_installed("factoextra")
   local_test_dir()
   geo <- make_geodata()
   expect_message(
@@ -131,6 +136,7 @@ test_that("geo_bioclim_exploratory ranks bioclimatic variables", {
 })
 
 test_that("geo_bioclim_exploratory uses stored taxon colours and reports no redundancy", {
+  skip_if_not_installed("factoextra")
   local_test_dir()
   geo <- make_geodata()
   attr(geo, "taxon_colors") <- c(alpha = "red", beta = "blue", gamma = "green")
@@ -144,6 +150,10 @@ test_that("geo_bioclim_exploratory uses stored taxon colours and reports no redu
 })
 
 test_that("geo_bioclim_exploratory validates its inputs", {
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
+  skip_if_not_installed("ggspatial")
+  skip_if_not_installed("factoextra")
   local_test_dir()
   geo <- make_geodata()
   expect_error(geo_bioclim_exploratory("x"), "must be a data frame")
@@ -191,6 +201,9 @@ mock_natural_earth <- function(env = parent.frame()) {
 }
 
 test_that("geo_bioclim_maps draws the map, scatter and combined figure", {
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
+  skip_if_not_installed("ggspatial")
   local_test_dir()
   mock_natural_earth()
   geo <- make_geodata()
@@ -209,6 +222,9 @@ test_that("geo_bioclim_maps draws the map, scatter and combined figure", {
 })
 
 test_that("geo_bioclim_maps works without inset, saving or custom shapes", {
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
+  skip_if_not_installed("ggspatial")
   local_test_dir()
   mock_natural_earth()
   geo <- make_geodata()
@@ -226,6 +242,9 @@ test_that("geo_bioclim_maps works without inset, saving or custom shapes", {
 })
 
 test_that("geo_bioclim_maps validates its inputs", {
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
+  skip_if_not_installed("ggspatial")
   local_test_dir()
   mock_natural_earth()
   geo <- make_geodata()

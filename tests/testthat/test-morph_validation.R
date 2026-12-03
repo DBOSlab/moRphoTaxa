@@ -49,6 +49,13 @@ test_that("morph_* functions require the base_cols attribute", {
 })
 
 test_that("morph_* functions reject unknown block names", {
+  skip_if_not_installed("adegenet")
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
+  skip_if_not_installed("dendextend")
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_similarity(m, sim_blocks = "zzz", verbose = FALSE), "No valid blocks")
@@ -69,6 +76,13 @@ test_that("morph_* functions reject unknown block names", {
 })
 
 test_that("morph_* functions reject non-character block arguments", {
+  skip_if_not_installed("adegenet")
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
+  skip_if_not_installed("dendextend")
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_pca(m, pca_blocks = 1), "pca_blocks")
@@ -87,6 +101,13 @@ test_that("morph_* functions reject non-character block arguments", {
 })
 
 test_that("morph_* functions validate `verbose`", {
+  skip_if_not_installed("adegenet")
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
+  skip_if_not_installed("dendextend")
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_similarity(m, verbose = "yes"), "verbose")
@@ -106,6 +127,13 @@ test_that("morph_* functions validate `verbose`", {
 })
 
 test_that("morph_* functions validate `file_formats`", {
+  skip_if_not_installed("adegenet")
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
+  skip_if_not_installed("dendextend")
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_normality(m, file_formats = "png", verbose = FALSE))

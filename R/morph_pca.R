@@ -138,8 +138,6 @@
 #'   geom_vline ggplot ggtitle guide_colorbar guide_legend guides labs
 #'   scale_fill_manual theme theme_bw
 #' @importFrom cowplot save_plot plot_grid
-#' @importFrom viridis viridis
-#' @importFrom ggside geom_xsidedensity geom_ysidedensity theme_ggside_void
 #'
 #' @export
 
@@ -318,7 +316,7 @@ color_vector <- attr(analysis_data, "taxon_colors")
 if (is.null(color_vector)) {
 
   color_vector <- stats::setNames(
-    viridis::viridis(length(unique(sp))),
+    viridisLite::viridis(length(unique(sp))),
     sort(unique(sp))
   )
 
@@ -331,7 +329,7 @@ if (is.null(color_vector)) {
       "No stored colour found for: ", paste(missing_sp, collapse = ", "),
       ". Assigning automatic colours for these taxa."
     )
-    color_vector[missing_sp] <- viridis::viridis(length(missing_sp))
+    color_vector[missing_sp] <- viridisLite::viridis(length(missing_sp))
   }
 
   color_vector <- color_vector[sort(unique(sp))]
@@ -339,7 +337,7 @@ if (is.null(color_vector)) {
 
 # ---- Biplot with marginal densities -----------------------------------
 
-.quiet_load_namespaces("factoextra")
+.check_suggested(c("factoextra", "ggside"), "morph_pca")
 p <- factoextra::fviz_pca_biplot(
   res.pca, geom = c("point", "text"),
   label = "var",

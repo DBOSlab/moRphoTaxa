@@ -132,7 +132,6 @@
 #'   geom_violin ggplot scale_color_manual scale_fill_manual theme theme_bw
 #'   xlab ylab
 #' @importFrom grid unit
-#' @importFrom viridis viridis
 #'
 #' @export
 #'
@@ -217,7 +216,7 @@ color_palette <- attr(analysis_data, "taxon_colors")
 
 if (is.null(color_palette)) {
   color_palette <- stats::setNames(
-    viridis::viridis(length(all_species)),
+    viridisLite::viridis(length(all_species)),
     as.character(all_species)
   )
 } else {
@@ -225,7 +224,7 @@ if (is.null(color_palette)) {
   if (length(missing_sp) > 0) {
     warning("No stored colour found for: ", paste(missing_sp, collapse = ", "),
             ". Assigning automatic colours for these taxa.")
-    color_palette[missing_sp] <- viridis::viridis(length(missing_sp))
+    color_palette[missing_sp] <- viridisLite::viridis(length(missing_sp))
   }
 }
 

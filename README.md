@@ -72,9 +72,30 @@ if (!requireNamespace("BiocManager", quietly = TRUE))
 install.packages("BiocManager")
 
 # Install the development version of moRphoTaxa from GitHub,
-# together with its required dependencies
+# together with its required and optional dependencies
 BiocManager::install("DBOSlab/moRphoTaxa", dependencies = TRUE)
 ```
+
+Some functions rely on packages that are only suggested, so a lighter
+installation (without `dependencies = TRUE`) skips them. When one of these
+functions is called and a package is missing, `moRphoTaxa` says which one
+and, in an interactive session, offers to install it:
+
+| Function | Optional packages |
+|----|----|
+| `geo_enm()` | flexsdm, rnaturalearth, rnaturalearthdata |
+| `geo_niche_overlap()` | ecospat, ggnewscale, caret (`cor_cutoff < 1`) |
+| `geo_bioclim_maps()` | rnaturalearth, rnaturalearthdata, ggspatial |
+| `geo_bioclim_exploratory()` | factoextra |
+| `geo_matrix_setting()` | geodata |
+| `geo_morph_rda()` (`impute = "pca"`) | missMDA |
+| `morph_pca()` | factoextra, ggside |
+| `morph_pcoa()` | ape, ggside |
+| `morph_kmeans()` | factoextra |
+| `morph_nmm()` | mclust, factoextra |
+| `morph_dendrogram()` | dendextend |
+| `morph_dapc()` | adegenet |
+| `morph_kruskal()` (`kw_posthoc = TRUE`) | dunn.test |
 
 ``` r
 library(moRphoTaxa)
@@ -267,8 +288,8 @@ morph_kruskal(analysis_data = morphmatrix, kw_blocks = "all",
               verbose = TRUE)
 
 morph_lda(analysis_data = morphmatrix, lda_blocks = "all",
-          lda_group = "taxon", lda_lds = c("LD1", "LD2"),
-          lda_ellipse = 0.95, lda_min_n = 3, lda_impute = "mean",
+          lda_lds = c("LD1", "LD2"), lda_ellipse = 0.95, lda_min_n = 3,
+          lda_impute = "mean", lda_cv = TRUE, lda_perm = 999,
           save_xlsx = TRUE, file_formats = "jpeg", verbose = TRUE)
 
 morph_cva(analysis_data = morphmatrix, cva_blocks = "all",

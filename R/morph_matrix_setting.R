@@ -155,7 +155,6 @@
 #'
 #' @importFrom openxlsx read.xlsx
 #' @importFrom stats setNames
-#' @importFrom viridis viridis
 #'
 #' @export
 
@@ -308,7 +307,7 @@ taxa_present <- sort(unique(analysis_data$taxon))
 
 if (is.null(colors)) {
   taxon_colors <- stats::setNames(
-    viridis::viridis(length(taxa_present)),
+    viridisLite::viridis(length(taxa_present)),
     taxa_present
   )
 } else {

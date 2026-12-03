@@ -62,6 +62,7 @@ test_that("morph_anova skips unusable blocks and can skip Excel output", {
 })
 
 test_that("morph_anova validates its arguments", {
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_anova(m, anova_groups = 1), "anova_groups")
@@ -75,6 +76,7 @@ test_that("morph_anova validates its arguments", {
 # morph_kruskal() ####
 
 test_that("morph_kruskal runs Kruskal-Wallis with Dunn post-hoc tests", {
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- with_region()
   expect_message(
@@ -100,6 +102,7 @@ test_that("morph_kruskal runs Kruskal-Wallis with Dunn post-hoc tests", {
 })
 
 test_that("morph_kruskal can skip post-hoc tests and Excel output", {
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- make_morph_matrix()
   res <- morph_kruskal(m, kw_blocks = "veg", kw_posthoc = FALSE,
@@ -113,6 +116,7 @@ test_that("morph_kruskal can skip post-hoc tests and Excel output", {
 })
 
 test_that("morph_kruskal reports Dunn failures and unusable blocks", {
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- make_morph_matrix()
   local_mocked_bindings(
@@ -147,6 +151,7 @@ test_that("morph_kruskal reports Dunn failures and unusable blocks", {
 })
 
 test_that("morph_kruskal validates its arguments", {
+  skip_if_not_installed("dunn.test")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_kruskal(m, kw_groups = 1), "kw_groups")
@@ -267,7 +272,16 @@ test_that("morph_permanova reports PERMDISP failures", {
 test_that("morph_permanova reports PERMDISP permutation-test failures", {
   local_test_dir()
   m <- make_morph_matrix()
-  local_mocked_bindings(permutest = function(...) stop("no perm"), .package = "vegan")
+  # Fail only for the PERMDISP call; adonis2() also calls permutest()
+  # internally in recent vegan versions and must keep working.
+  real_permutest <- vegan::permutest
+  local_mocked_bindings(
+    permutest = function(x, ...) {
+      if (inherits(x, "betadisper")) stop("no perm")
+      real_permutest(x, ...)
+    },
+    .package = "vegan"
+  )
   expect_warning(
     morph_permanova(m, permanova_blocks = "veg", permutations = 99,
                     file_formats = "pdf", verbose = FALSE),
@@ -294,11 +308,14 @@ test_that("morph_lda fits discriminant functions and saves scores", {
   local_test_dir()
   m <- make_morph_matrix()
   expect_message(
-    res <- morph_lda(m, file_formats = c("pdf", "jpeg")),
+    res <- morph_lda(m, lda_perm = 19, file_formats = c("pdf", "jpeg")),
     "LDA analysis done"
   )
   expect_s3_class(res, "data.frame")
-  expect_named(res, c("block", "group", "n", "n_groups", "n_lds", "ld1_var"))
+  expect_named(res, c("block", "n", "n_traits", "n_groups", "n_lds", "ld1_var",
+                      "n_imputed", "acc_resub", "cv_scheme", "acc_cv",
+                      "bal_acc_cv", "p_perm", "n_misclassified", "n_uncertain",
+                      "n_cc", "acc_cv_cc", "bal_acc_cv_cc"))
   expect_equal(nrow(res), 7)
   expect_true(all(res$n_lds == 2))
 
@@ -308,20 +325,29 @@ test_that("morph_lda fits discriminant functions and saves scores", {
   expect_true(all(c("id", "taxon", "LD1", "LD2") %in% names(scores)))
   expect_true(file.exists(file.path(od, "LDA_plot_veg_taxon.jpeg")))
   expect_true(file.exists(file.path(od, "LDA_loadings_veg_taxon.pdf")))
+  expect_true(file.exists(file.path(od, "LDA_cv_veg_taxon.xlsx")))
+  expect_true(all(res$acc_cv >= 0 & res$acc_cv <= 1))
+  expect_true(all(res$p_perm >= 1 / 20 & res$p_perm <= 1))
+  post <- attr(res, "details")[["veg"]]$posteriors
+  expect_true(all(c("id", "taxon", "predicted_cv", "max_posterior", "uncertain") %in%
+                    names(post)))
+  expect_equal(nrow(post), res$n[res$block == "veg"])
 })
 
 test_that("morph_lda handles two groups, other grouping columns and group-mean imputation", {
   local_test_dir()
+  # Grouping chosen in morph_matrix_setting(taxon_col = "region"), renamed to taxon
   m <- with_region()
+  m$taxon <- m$region
+  attr(m, "taxon_colors") <- NULL
   msgs <- testthat::capture_messages(
-    res <- morph_lda(m, lda_blocks = "veg", lda_group = "region",
-                     lda_impute = "group_mean", save_xlsx = FALSE,
-                     file_formats = "pdf")
+    res <- morph_lda(m, lda_blocks = "veg", lda_impute = "group_mean",
+                     lda_perm = 9, save_xlsx = FALSE, file_formats = "pdf")
   )
   # Only one discriminant axis exists for two groups
   expect_true(any(grepl("Requested LD\\(s\\) not available: LD2", msgs)))
   expect_equal(res$n_lds, 1)
-  expect_true(file.exists(file.path(out_dir("Figs.LDA"), "LDA_plot_veg_region.pdf")))
+  expect_true(file.exists(file.path(out_dir("Figs.LDA"), "LDA_plot_veg_taxon.pdf")))
   expect_false(file.exists(file.path(out_dir("Figs.LDA"), "LDA_summary.xlsx")))
 
   res1 <- morph_lda(make_morph_matrix(), lda_blocks = "flo", lda_lds = "LD1",
@@ -390,8 +416,8 @@ test_that("morph_lda reports MASS::lda failures", {
 test_that("morph_lda validates its arguments", {
   local_test_dir()
   m <- make_morph_matrix()
-  expect_error(morph_lda(m, lda_group = c("a", "b")), "lda_group")
-  expect_error(morph_lda(m, lda_group = "nope"), "not found")
+  expect_error(morph_lda(m, lda_cv = "yes"), "lda_cv")
+  expect_error(morph_lda(m, lda_perm = -1), "lda_perm")
   expect_error(morph_lda(m, lda_lds = c("LD1", "LD2", "LD3")), "lda_lds")
   expect_error(morph_lda(m, lda_ellipse = 2), "lda_ellipse")
   expect_error(morph_lda(m, lda_min_n = 1), "lda_min_n")
@@ -512,6 +538,7 @@ test_that(".candisc_fit returns canonical variates of a one-way MANOVA", {
 })
 
 test_that("morph_cva validates its arguments", {
+  skip_if_not_installed("adegenet")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_cva(m, cva_ellipse = 1), "cva_ellipse")
@@ -522,6 +549,7 @@ test_that("morph_cva validates its arguments", {
 # morph_dapc() ####
 
 test_that("morph_dapc runs DAPC and membership plots for each block", {
+  skip_if_not_installed("adegenet")
   local_test_dir()
   m <- make_morph_matrix()
   expect_message(
@@ -545,6 +573,7 @@ test_that("morph_dapc runs DAPC and membership plots for each block", {
 })
 
 test_that("morph_dapc honours user-set PCs/DAs and handles small groups", {
+  skip_if_not_installed("adegenet")
   local_test_dir()
   m <- make_morph_matrix(colors = FALSE)
   res <- morph_dapc(m, dapc_blocks = "veg", dapc_n_pca = 3, dapc_n_da = 1,
@@ -567,6 +596,7 @@ test_that("morph_dapc honours user-set PCs/DAs and handles small groups", {
 })
 
 test_that("morph_dapc skips blocks it cannot analyse", {
+  skip_if_not_installed("adegenet")
   local_test_dir()
   expect_warning(
     res <- morph_dapc(make_morph_matrix(), dapc_blocks = "veg", dapc_min_n = 50,
@@ -591,6 +621,7 @@ test_that("morph_dapc skips blocks it cannot analyse", {
 })
 
 test_that("morph_dapc validates its arguments", {
+  skip_if_not_installed("adegenet")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_dapc(m, dapc_n_pca = 0), "dapc_n_pca")

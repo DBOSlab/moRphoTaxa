@@ -191,13 +191,10 @@
 #' }
 #'
 #' @importFrom stats na.omit setNames var cor dist
-#' @importFrom ape pcoa
 #' @importFrom ggplot2 aes coord_flip element_blank element_text geom_col
 #'   geom_hline geom_point geom_segment geom_text geom_vline ggplot labs
 #'   scale_fill_manual theme theme_bw
 #' @importFrom cowplot save_plot plot_grid
-#' @importFrom viridis viridis
-#' @importFrom ggside geom_xsidedensity geom_ysidedensity theme_ggside_void
 #' @importFrom grid arrow unit
 #' @importFrom rlang .data
 #'
@@ -268,6 +265,8 @@ species_all <- stats::setNames(
   as.character(analysis_data$taxon),
   rownames(analysis_data)
 )
+
+.check_suggested(c("ape", "ggside"), "morph_pcoa")
 
 # ---- Output folder ------------------------------------------------------------
 
@@ -469,7 +468,7 @@ color_vector <- attr(analysis_data, "taxon_colors")
 if (is.null(color_vector)) {
 
   color_vector <- stats::setNames(
-    viridis::viridis(length(unique(sp))),
+    viridisLite::viridis(length(unique(sp))),
     sort(unique(sp))
   )
 
@@ -482,7 +481,7 @@ if (is.null(color_vector)) {
       "No stored colour found for: ", paste(missing_sp, collapse = ", "),
       ". Assigning automatic colours for these taxa."
     )
-    color_vector[missing_sp] <- viridis::viridis(length(missing_sp))
+    color_vector[missing_sp] <- viridisLite::viridis(length(missing_sp))
   }
 
   color_vector <- color_vector[sort(unique(sp))]
