@@ -826,6 +826,7 @@ run_lda_block <- function(block_name, block_columns) {
         x = ld_label(xld, prop_var),
         y = "Density",
         fill = group_name,
+        color = group_name,
         title = paste0("LDA - ", block_name, " (single discriminant axis)")
       ) +
       ggplot2::theme_bw() +
