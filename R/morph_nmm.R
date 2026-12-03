@@ -196,7 +196,6 @@
 #' }
 #'
 #' @importFrom stats prcomp na.omit setNames var
-#' @importFrom mclust Mclust mclustBIC
 #' @importFrom cowplot save_plot
 #' @importFrom ggplot2 labs theme_bw
 #' @importFrom openxlsx write.xlsx
@@ -283,6 +282,8 @@ several.ok = TRUE
 if (!is.logical(verbose) || length(verbose) != 1L) {
 stop("`verbose` must be TRUE or FALSE.")
 }
+
+.check_suggested(c("mclust", "factoextra"), "morph_nmm")
 
 # ---- mclust internals --------------------------------------------------------
 
@@ -507,7 +508,6 @@ if (!can_ellipse && verbose) {
 
 # ---- BIC plot --------------------------------------------------------------
 
-.quiet_load_namespaces("factoextra")
 p_bic <- tryCatch(
   factoextra::fviz_mclust_bic(mc_nmm) +
     ggplot2::labs(title = paste0("NMM BIC - ", block_name)) +

@@ -4,6 +4,8 @@
 # morph_pca() ####
 
 test_that("morph_pca runs every block and trait combination", {
+  skip_if_not_installed("factoextra")
+  skip_if_not_installed("ggside")
   local_test_dir()
   m <- make_morph_matrix()
   expect_message(
@@ -23,6 +25,8 @@ test_that("morph_pca runs every block and trait combination", {
 })
 
 test_that("morph_pca handles selected blocks, missing colours and sparse blocks", {
+  skip_if_not_installed("factoextra")
+  skip_if_not_installed("ggside")
   local_test_dir()
   m <- make_morph_matrix(colors = FALSE)
   morph_pca(m, pca_blocks = "veg", file_formats = "pdf", verbose = FALSE)
@@ -53,6 +57,9 @@ test_that("morph_pca handles selected blocks, missing colours and sparse blocks"
 })
 
 test_that("morph_pca validates top_contrib", {
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_pca(m, top_contrib = 0), "top_contrib")
@@ -63,6 +70,8 @@ test_that("morph_pca validates top_contrib", {
 # morph_pcoa() ####
 
 test_that("morph_pcoa returns scores and eigenvalues for each block", {
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
   local_test_dir()
   m <- make_morph_matrix()
   expect_message(
@@ -85,6 +94,8 @@ test_that("morph_pcoa returns scores and eigenvalues for each block", {
 })
 
 test_that("morph_pcoa supports euclidean distances and eigenvalue corrections", {
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
   local_test_dir()
   m <- make_morph_matrix(colors = FALSE)
   eu <- morph_pcoa(m, pcoa_blocks = "veg", dist_method = "euclidean",
@@ -105,6 +116,8 @@ test_that("morph_pcoa supports euclidean distances and eigenvalue corrections", 
 })
 
 test_that("morph_pcoa reports negative eigenvalues for Gower without correction", {
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
   local_test_dir()
   m <- make_morph_matrix()
   msgs <- testthat::capture_messages(
@@ -114,6 +127,8 @@ test_that("morph_pcoa reports negative eigenvalues for Gower without correction"
 })
 
 test_that("combined blocks are only reachable through \"all\"", {
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_pcoa(m, pcoa_blocks = "vegflofru", verbose = FALSE),
@@ -121,6 +136,8 @@ test_that("combined blocks are only reachable through \"all\"", {
 })
 
 test_that("morph_pcoa skips blocks without enough specimens or variable traits", {
+  skip_if_not_installed("ape")
+  skip_if_not_installed("ggside")
   local_test_dir()
   m <- make_morph_matrix()
   m[, "seed_length/SEEDlng"] <- 5 # constant trait

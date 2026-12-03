@@ -1,7 +1,7 @@
 Package: moRphoTaxa
 Type: Package
 Title: An Automated and Scalable R Pipeline for Morphometrics, Ecogeography, and Species Delimitation
-Version: 1.0.0
+Version: 1.0.0.9000
 Authors@R:
     c(
       person(
@@ -51,37 +51,34 @@ Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1.0)
 Imports:
-    openxlsx,
     cluster,
-    dendextend,
-    factoextra,
-    ggside,
-    vegan,
     cowplot,
-    ggplot2,
-    viridis, 
-    MASS, 
-    dunn.test, 
-    mclust,
-    rlang,
-    adegenet,
-    dplyr,
-    geodata,
-    ggspatial,
-    reshape2,
-    rnaturalearth,
+    ggplot2 (>= 3.5.0),
+    MASS,
+    openxlsx,
+    rlang (>= 1.0.0),
     sf,
-    terra, 
-    tidyr, 
-    tidyselect,
-    ape, 
-    caret, 
-    ecospat, 
-    flexsdm, 
-    ggnewscale
+    terra,
+    vegan,
+    viridisLite (>= 0.4.0)
 Suggests:
+    adegenet,
+    ape,
+    caret,
+    dendextend,
+    dunn.test,
+    ecospat,
+    factoextra,
+    flexsdm,
+    geodata,
+    ggnewscale,
+    ggside,
+    ggspatial,
+    mclust,
     missMDA,
     rmarkdown,
+    rnaturalearth,
+    rnaturalearthdata,
     testthat (>= 3.0.0),
     withr
 Remotes:

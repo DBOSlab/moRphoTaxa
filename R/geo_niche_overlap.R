@@ -217,14 +217,8 @@
 #' @importFrom ggplot2 scale_x_continuous scale_x_discrete scale_y_discrete
 #' @importFrom ggplot2 scale_fill_gradient scale_fill_manual scale_fill_viridis_c
 #' @importFrom ggplot2 scale_colour_identity coord_fixed
-#' @importFrom ggnewscale new_scale_fill
 #' @importFrom cowplot save_plot
-#' @importFrom ecospat ecospat.grid.clim.dyn ecospat.niche.overlap
-#' @importFrom ecospat ecospat.niche.equivalency.test ecospat.niche.similarity.test
-#' @importFrom ecospat ecospat.niche.dyn.index
-#' @importFrom caret findCorrelation
 #' @importFrom openxlsx write.xlsx
-#' @importFrom viridis viridis
 #' @importFrom sf st_as_sf st_geometry st_union st_convex_hull st_buffer sf_use_s2
 #' @importFrom terra vect project crs crop mask spatSample
 #' @importFrom rlang .data
@@ -346,6 +340,8 @@ warning(
   "discouraged for publication."
 )
 }
+
+.check_suggested(c("ecospat", "ggnewscale"), "geo_niche_overlap")
 
 # ---- Calibration area (built once, shared by all taxa and blocks) ----------
 
@@ -490,6 +486,7 @@ high_cor <- character(0)
 
 if (cor_cutoff < 1) {
 cor_mat <- stats::cor(bg_env)
+.check_suggested("caret", "geo_niche_overlap")
 high_cor <- caret::findCorrelation(cor_mat, cutoff = cor_cutoff, names = TRUE)
 }
 
@@ -876,7 +873,7 @@ save_outputs(
 in_run <- !is.na(taxon_vec) & taxon_vec %in% run_taxa
 occ_df <- cbind(occ_scores[in_run, , drop = FALSE], taxon = taxon_vec[in_run])
 
-color_vector <- stats::setNames(viridis::viridis(length(run_taxa)), run_taxa)
+color_vector <- stats::setNames(viridisLite::viridis(length(run_taxa)), run_taxa)
 
 p_pca <- ggplot2::ggplot() +
 ggplot2::stat_density_2d(

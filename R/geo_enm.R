@@ -277,11 +277,7 @@
 #' @importFrom cowplot ggdraw draw_plot save_plot plot_grid
 #' @importFrom terra terraOptions spatSample nlyr ext crop mask extract
 #' @importFrom terra resample compareGeom writeRaster rast
-#' @importFrom flexsdm calib_area sample_pseudoabs part_random fit_glm fit_gam
-#' @importFrom flexsdm fit_gbm fit_net fit_raf fit_ensemble sdm_predict sdm_varimp
-#' @importFrom rnaturalearth ne_countries ne_states
 #' @importFrom sf st_sfc st_polygon
-#' @importFrom dplyr bind_rows
 #' @importFrom openxlsx write.xlsx
 #' @importFrom rlang .data
 #' @importFrom stats complete.cases na.omit aggregate as.formula sd prcomp
@@ -395,6 +391,11 @@ if (is.list(old_opts) && !is.null(old_opts$memfrac)) {
 },
 add = TRUE
 )
+
+.check_suggested("flexsdm", "geo_enm")
+if (inset || !is.null(show_country_states)) {
+  .check_suggested(c("rnaturalearth", "rnaturalearthdata"), "geo_enm")
+}
 
 # ---- Output folder -------------------------------------------------------------
 
@@ -712,7 +713,7 @@ if (is.null(pa)) return(NULL)
 pa$pr_ab <- 0
 
 # -- Modelling data
-full_data <- dplyr::bind_rows(occ_pts, pa)
+full_data <- .bind_rows_fill(occ_pts, pa)
 
 env_vals  <- terra::extract(pred_stack, full_data[, c("x", "y")])[, -1, drop = FALSE]
 full_data <- cbind(full_data, env_vals)

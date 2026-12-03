@@ -5,6 +5,7 @@
 # morph_dendrogram() ####
 
 test_that("morph_dendrogram draws diagnostics and dendrograms for each block", {
+  skip_if_not_installed("dendextend")
   local_test_dir()
   m <- make_morph_matrix()
   expect_message(
@@ -25,6 +26,7 @@ test_that("morph_dendrogram draws diagnostics and dendrograms for each block", {
 })
 
 test_that("morph_dendrogram handles custom colours, linkages and two-trait blocks", {
+  skip_if_not_installed("dendextend")
   local_test_dir()
   m <- make_morph_matrix(colors = FALSE)
   attr(m, "base_cols") <- list(veg = attr(m, "base_cols")$veg[1:2])
@@ -45,6 +47,7 @@ test_that("morph_dendrogram handles custom colours, linkages and two-trait block
 })
 
 test_that("morph_dendrogram skips blocks it cannot cluster", {
+  skip_if_not_installed("dendextend")
   local_test_dir()
   m <- make_morph_matrix()
   attr(m, "base_cols") <- list(veg = attr(m, "base_cols")$veg,
@@ -67,6 +70,8 @@ test_that("morph_dendrogram skips blocks it cannot cluster", {
 })
 
 test_that("morph_dendrogram validates its arguments", {
+  skip_if_not_installed("factoextra")
+  skip_if_not_installed("dendextend")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_dendrogram(m, dist_method = c("a", "b")), "dist_method")
@@ -78,6 +83,7 @@ test_that("morph_dendrogram validates its arguments", {
 # morph_kmeans() ####
 
 test_that("morph_kmeans estimates k with the gap statistic", {
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix()
   expect_message(
@@ -97,6 +103,7 @@ test_that("morph_kmeans estimates k with the gap statistic", {
 })
 
 test_that("morph_kmeans accepts a fixed k and runs every block", {
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix(colors = FALSE)
   res <- morph_kmeans(m, kmeans_k = 3, kmeans_nstart = 5,
@@ -109,6 +116,7 @@ test_that("morph_kmeans accepts a fixed k and runs every block", {
 })
 
 test_that("morph_kmeans skips blocks it cannot cluster", {
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix()
   attr(m, "taxon_colors") <- c(alpha = "red")
@@ -150,6 +158,8 @@ test_that("morph_kmeans skips blocks it cannot cluster", {
 })
 
 test_that("morph_kmeans validates its arguments", {
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_kmeans(m, kmeans_k = 1), "kmeans_k")
@@ -164,6 +174,8 @@ test_that("morph_kmeans validates its arguments", {
 # morph_nmm() ####
 
 test_that("morph_nmm fits normal mixture models and saves group tables", {
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix(n_per = 15, with_na = FALSE)
   expect_message(
@@ -185,6 +197,8 @@ test_that("morph_nmm fits normal mixture models and saves group tables", {
 })
 
 test_that("morph_nmm runs a single-group model without ellipses or Excel", {
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix(n_per = 15, with_na = FALSE)
   msgs <- testthat::capture_messages(
@@ -198,6 +212,8 @@ test_that("morph_nmm runs a single-group model without ellipses or Excel", {
 })
 
 test_that("morph_nmm skips blocks it cannot model", {
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix()
   expect_warning(
@@ -231,6 +247,8 @@ test_that("morph_nmm skips blocks it cannot model", {
 })
 
 test_that("morph_nmm validates its arguments", {
+  skip_if_not_installed("mclust")
+  skip_if_not_installed("factoextra")
   local_test_dir()
   m <- make_morph_matrix()
   expect_error(morph_nmm(m, nmm_top_traits = 1), "nmm_top_traits")

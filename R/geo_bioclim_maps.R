@@ -180,9 +180,6 @@
 #' @importFrom ggplot2 element_rect element_text scale_fill_viridis_c
 #' @importFrom ggplot2 scale_shape_manual
 #' @importFrom cowplot ggdraw draw_plot plot_grid save_plot
-#' @importFrom ggspatial annotation_scale annotation_north_arrow
-#' @importFrom ggspatial north_arrow_orienteering
-#' @importFrom rnaturalearth ne_countries ne_states ne_download
 #' @importFrom sf st_crop
 #' @importFrom terra ext crop
 #' @importFrom grid unit
@@ -257,6 +254,9 @@ file_formats <- match.arg(
 if (!is.logical(verbose) || length(verbose) != 1L) {
   stop("`verbose` must be TRUE or FALSE.")
 }
+
+.check_suggested(c("rnaturalearth", "rnaturalearthdata", "ggspatial"),
+                 "geo_bioclim_maps")
 
 # ---- Internal settings (not user arguments) -----------------------------------
 

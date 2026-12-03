@@ -176,7 +176,6 @@
 #' @importFrom ggplot2 ggplot aes geom_col geom_text geom_hline coord_flip
 #' @importFrom ggplot2 scale_y_continuous expansion labs theme_bw theme
 #' @importFrom ggplot2 element_blank element_text
-#' @importFrom viridis scale_fill_viridis
 #' @importFrom cowplot save_plot
 #'
 #' @export
@@ -391,7 +390,7 @@ for (block_name in names(run_blocks)) {
       ggplot2::aes(label = round(.data$autocor, 3)),
       hjust = label_hjust, size = 3
     ) +
-    viridis::scale_fill_viridis(option = "mako", discrete = FALSE) +
+    ggplot2::scale_fill_gradientn(colours = viridisLite::viridis(256, option = "mako")) +
     ggplot2::geom_hline(yintercept = 0, linetype = "dashed", color = "gray50") +
     ggplot2::coord_flip() +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = 0.12)) +

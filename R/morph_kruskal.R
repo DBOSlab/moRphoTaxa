@@ -193,7 +193,6 @@
 #'   theme theme_bw
 #' @importFrom cowplot save_plot
 #' @importFrom openxlsx write.xlsx
-#' @importFrom dunn.test dunn.test
 #' @importFrom rlang .data
 #'
 #' @export
@@ -294,6 +293,10 @@ file_formats <- match.arg(
 
 if (!is.logical(verbose) || length(verbose) != 1L) {
   stop("`verbose` must be TRUE or FALSE.")
+}
+
+if (kw_posthoc) {
+  .check_suggested("dunn.test", "morph_kruskal")
 }
 
 # ---- Output folder ------------------------------------------------------------

@@ -205,7 +205,6 @@
 #'   scale_x_continuous stat_ellipse theme theme_bw
 #' @importFrom cluster clusGap
 #' @importFrom cowplot save_plot
-#' @importFrom viridis viridis
 #' @importFrom rlang .data
 #'
 #' @export
@@ -345,7 +344,7 @@ color_vector <- attr(analysis_data, "taxon_colors")
 if (is.null(color_vector)) {
 
   color_vector <- stats::setNames(
-    viridis::viridis(length(unique(sp))),
+    viridisLite::viridis(length(unique(sp))),
     sort(unique(sp))
   )
 
@@ -358,7 +357,7 @@ if (is.null(color_vector)) {
       "No stored colour found for: ", paste(missing_sp, collapse = ", "),
       ". Assigning automatic colours for these taxa."
     )
-    color_vector[missing_sp] <- viridis::viridis(length(missing_sp))
+    color_vector[missing_sp] <- viridisLite::viridis(length(missing_sp))
   }
 
   color_vector <- color_vector[sort(unique(sp))]
@@ -619,7 +618,7 @@ save_outputs(
 
 # ---- factoextra cluster plot -----------------------------------------------
 
-.quiet_load_namespaces("factoextra")
+.check_suggested("factoextra", "morph_kmeans")
 p_fviz <- factoextra::fviz_cluster(
   kmeans_result,
   data = pca_df[, kmeans_pcs, drop = FALSE],

@@ -143,7 +143,6 @@
 #' @importFrom cluster daisy
 #' @importFrom vegan vegdist metaMDS
 #' @importFrom cowplot save_plot
-#' @importFrom viridis viridis
 #'
 #' @export
 
@@ -349,7 +348,7 @@ color_vector <- attr(analysis_data, "taxon_colors")
 if (is.null(color_vector)) {
 
   color_vector <- stats::setNames(
-    viridis::viridis(length(unique(nmds_df$taxon))),
+    viridisLite::viridis(length(unique(nmds_df$taxon))),
     sort(unique(nmds_df$taxon))
   )
 
@@ -362,7 +361,7 @@ if (is.null(color_vector)) {
       "No stored colour found for: ", paste(missing_sp, collapse = ", "),
       ". Assigning automatic colours for these taxa."
     )
-    color_vector[missing_sp] <- viridis::viridis(length(missing_sp))
+    color_vector[missing_sp] <- viridisLite::viridis(length(missing_sp))
   }
 
   color_vector <- color_vector[sort(unique(nmds_df$taxon))]

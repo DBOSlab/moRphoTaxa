@@ -89,6 +89,9 @@ mock_flexsdm <- function(env = parent.frame(), fail = character(0),
 # geo_enm() ####
 
 test_that("geo_enm models every taxon and saves maps, rasters and tables", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   mock_flexsdm()
@@ -121,6 +124,9 @@ test_that("geo_enm models every taxon and saves maps, rasters and tables", {
 })
 
 test_that("geo_enm runs without saving, inset or soil data", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   mock_flexsdm(fail = "tune_gbm")
@@ -146,6 +152,9 @@ test_that("geo_enm runs without saving, inset or soil data", {
 })
 
 test_that("geo_enm resamples soil rasters with a different geometry", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   mock_flexsdm()
@@ -157,6 +166,9 @@ test_that("geo_enm resamples soil rasters with a different geometry", {
 })
 
 test_that("geo_enm skips taxa when a workflow step fails", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   geo <- make_geodata()
@@ -181,6 +193,9 @@ test_that("geo_enm skips taxa when a workflow step fails", {
 })
 
 test_that("geo_enm needs at least two fitted algorithms", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   mock_flexsdm(fail = c("fit_glm", "fit_gam", "tune_gbm", "tune_net"))
@@ -192,6 +207,9 @@ test_that("geo_enm needs at least two fitted algorithms", {
 })
 
 test_that("geo_enm tolerates missing Sorensen and importance outputs", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   mock_flexsdm(perf_col = "TSS_mean", varimp = "bad_cols")
@@ -207,6 +225,9 @@ test_that("geo_enm tolerates missing Sorensen and importance outputs", {
 })
 
 test_that("geo_enm reports sdm_varimp failures and empty importance tables", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   local({
@@ -226,6 +247,9 @@ test_that("geo_enm reports sdm_varimp failures and empty importance tables", {
 })
 
 test_that("geo_enm skips taxa with too few records", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   mock_flexsdm()
@@ -238,6 +262,9 @@ test_that("geo_enm skips taxa with too few records", {
 })
 
 test_that("geo_enm validates its inputs", {
+  skip_if_not_installed("flexsdm")
+  skip_if_not_installed("rnaturalearth")
+  skip_if_not_installed("rnaturalearthdata")
   local_test_dir()
   mock_natural_earth()
   mock_flexsdm()
@@ -285,6 +312,9 @@ test_that(".enm_inset_limits pads and clamps the study box", {
 })
 
 test_that("ENM wrappers turn errors into NULL", {
+  skip_if_not_installed("ecospat")
+  skip_if_not_installed("ggnewscale")
+  skip_if_not_installed("caret")
   expect_null(.try_fit(stop("x")))
   expect_equal(.try_fit(1), 1)
   expect_warning(out <- .safe_run(stop("bad"), "Step failed"), "Step failed: bad")
@@ -311,6 +341,9 @@ add_env_layer <- function(geo, name, from = "bio_1", f = function(x) x * 3,
 }
 
 test_that("geo_niche_overlap compares every pair of taxa", {
+  skip_if_not_installed("ecospat")
+  skip_if_not_installed("ggnewscale")
+  skip_if_not_installed("caret")
   local_test_dir()
   geo <- make_geodata()
 
@@ -346,6 +379,9 @@ test_that("geo_niche_overlap compares every pair of taxa", {
 })
 
 test_that("geo_niche_overlap handles both blocks, collinearity and no saving", {
+  skip_if_not_installed("ecospat")
+  skip_if_not_installed("ggnewscale")
+  skip_if_not_installed("caret")
   local_test_dir()
   geo <- make_geodata(edaphic = TRUE)
   geo <- add_env_layer(geo, "bio_1_copy", f = function(x) x * 3)
@@ -367,6 +403,9 @@ test_that("geo_niche_overlap handles both blocks, collinearity and no saving", {
 })
 
 test_that("geo_niche_overlap saves the removed-variable table when saving", {
+  skip_if_not_installed("ecospat")
+  skip_if_not_installed("ggnewscale")
+  skip_if_not_installed("caret")
   local_test_dir()
   geo <- add_env_layer(make_geodata(), "bio_1_copy", f = function(x) x * 3)
   res <- suppressWarnings(
@@ -378,6 +417,9 @@ test_that("geo_niche_overlap saves the removed-variable table when saving", {
 })
 
 test_that("geo_niche_overlap skips pairs and reports ecospat failures", {
+  skip_if_not_installed("ecospat")
+  skip_if_not_installed("ggnewscale")
+  skip_if_not_installed("caret")
   local_test_dir()
   geo <- make_geodata()
   run <- function(...) {
@@ -425,6 +467,9 @@ test_that("geo_niche_overlap skips pairs and reports ecospat failures", {
 })
 
 test_that("geo_niche_overlap validates its inputs", {
+  skip_if_not_installed("ecospat")
+  skip_if_not_installed("ggnewscale")
+  skip_if_not_installed("caret")
   local_test_dir()
   geo <- make_geodata()
 
