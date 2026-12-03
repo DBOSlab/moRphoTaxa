@@ -1042,10 +1042,18 @@ invisible(summary_df)
   dfe <- fit$df.residual
   dfh <- nlevels(droplevels(group)) - 1
 
-  # E = t(Tm) %*% Tm
+  # Whitening of E: eInv = V diag(1 / sqrt(lambda)), so t(eInv) E eInv = I.
+  # When E is rank-deficient (more traits than error df, or collinear
+  # traits), only the eigenvectors with non-negligible eigenvalues are kept,
+  # so the canonical axes are found in the subspace where E is invertible.
+  # This keeps the result deterministic across R versions and BLAS/LAPACK
+  # builds instead of depending on how near-zero eigenvalues are rounded.
   eE <- eigen(E, symmetric = TRUE)
-  Tm <- t(eE$vectors %*% diag(sqrt(eE$values), nrow = length(eE$values)))
-  eInv <- solve(Tm)
+  tol <- max(eE$values[1], 0) * max(dim(E)) * .Machine$double.eps * 100
+  keep <- eE$values > tol
+  if (!any(keep)) stop("within-group SSCP matrix has no positive eigenvalues")
+  eInv <- eE$vectors[, keep, drop = FALSE] %*%
+    diag(1 / sqrt(eE$values[keep]), nrow = sum(keep))
   dc <- eigen(t(eInv) %*% H %*% eInv, symmetric = TRUE)
 
   ndim <- min(dfh, sum(dc$values > 0))
