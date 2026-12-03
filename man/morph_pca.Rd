@@ -143,6 +143,11 @@ morph_pca(
 }
 
 }
+\references{
+Jolliffe, I. T. & Cadima, J. (2016). Principal component analysis: a
+review and recent developments. \emph{Philosophical Transactions of the Royal
+Society A} 374: 20150202. \doi{10.1098/rsta.2015.0202}
+}
 \seealso{
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[=morph_boxplots]{morph_boxplots()}}

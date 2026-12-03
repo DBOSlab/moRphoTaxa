@@ -149,6 +149,11 @@ summary_nmds
 }
 
 }
+\references{
+Kruskal, J. B. (1964). Multidimensional scaling by optimizing goodness of
+fit to a nonmetric hypothesis. \emph{Psychometrika} 29: 1-27.
+\doi{10.1007/BF02289565}
+}
 \seealso{
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[=morph_pca]{morph_pca()}},

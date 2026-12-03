@@ -265,8 +265,18 @@ morph_nmm(analysis_data = morphmatrix, nmm_blocks = "all",
 Six functions for testing and visualizing group differences: one-way
 ANOVA and its non-parametric counterpart (Kruskal–Wallis, with
 optional Dunn's post-hoc), PERMANOVA on a dissimilarity matrix, and
-three discriminant/canonical methods (LDA, CVA, DAPC), each plotted
-with confidence ellipses.
+three discriminant methods, each answering a different question:
+
+- `morph_lda()`: can specimens be assigned to the right taxon?
+  Cross-validated classification, posterior probabilities and a
+  permutation test, using all traits.
+- `morph_cva()`: do the taxa differ, and which pairs? MANOVA,
+  pairwise Mahalanobis distances with tests, and canonical variates
+  with confidence regions of the taxon means.
+- `morph_dapc()`: which groups do the data form? Finds groups without
+  using the taxa (`adegenet::find.clusters()`) and compares them with
+  the taxa; with `dapc_use_taxon = TRUE` it uses the taxa, reducing
+  many traits to principal components chosen by cross-validation.
 
 ``` r
 morph_anova(analysis_data = morphmatrix, anova_blocks = "all",
@@ -290,11 +300,13 @@ morph_lda(analysis_data = morphmatrix, lda_blocks = "all",
           save_xlsx = TRUE, file_formats = "jpeg", verbose = TRUE)
 
 morph_cva(analysis_data = morphmatrix, cva_blocks = "all",
-          cva_ellipse = 0.95, cva_min_n = 3,
-          file_formats = c("pdf", "jpeg"), verbose = TRUE)
+          cva_ellipse = 0.95, cva_min_n = 3, cva_test = "Pillai",
+          cva_perm = 999, cva_p_adjust = "holm", save_xlsx = TRUE,
+          file_formats = "jpeg", verbose = TRUE)
 
 morph_dapc(analysis_data = morphmatrix, dapc_blocks = "all",
-           dapc_min_n = 3, dapc_ellipse = 0.95, file_formats = "jpeg",
+           dapc_use_taxon = FALSE, dapc_n_clust = NULL, dapc_n_pca = NULL,
+           dapc_ellipse = 0.95, save_xlsx = TRUE, file_formats = "jpeg",
            verbose = TRUE)
 ```
 

@@ -8,10 +8,15 @@ trait blocks}
 morph_dapc(
   analysis_data,
   dapc_blocks = "all",
+  dapc_use_taxon = FALSE,
+  dapc_max_k = NULL,
+  dapc_n_clust = NULL,
   dapc_n_pca = NULL,
   dapc_n_da = NULL,
+  dapc_xval_rep = 30,
   dapc_min_n = 3,
   dapc_ellipse = 0.95,
+  save_xlsx = TRUE,
   file_formats = c("pdf", "jpeg"),
   verbose = TRUE
 )
@@ -29,69 +34,94 @@ individual block in \code{base_cols} plus all pairwise and full combinations
 of these blocks, or a character vector naming one or more blocks in
 \code{base_cols} to analyze individually. Default is \code{"all"}.}
 
+\item{dapc_use_taxon}{Logical. If \code{FALSE} (default), groups are found
+from the traits with \code{\link[adegenet:find.clusters]{adegenet::find.clusters()}} and then compared with
+the taxa. If \code{TRUE}, the \code{taxon} column is used as the a priori grouping.}
+
+\item{dapc_max_k}{Integer or \code{NULL}. Largest number of groups tried by
+\code{\link[adegenet:find.clusters]{adegenet::find.clusters()}} (only used when \code{dapc_use_taxon = FALSE}). If
+\code{NULL} (default), twice the number of taxa, with a minimum of 10, capped
+at the number of specimens minus 1.}
+
+\item{dapc_n_clust}{Integer or \code{NULL}. Number of groups to find (only used
+when \code{dapc_use_taxon = FALSE}). If \code{NULL} (default), it is chosen from the
+BIC curve.}
+
 \item{dapc_n_pca}{Integer or \code{NULL}. Number of principal components to
-retain before the discriminant step. If \code{NULL} (default), the number of
-components needed to explain at least 80\% of the cumulative variance is
-used automatically for each block.}
+retain before the discriminant step. If \code{NULL} (default), it is chosen by
+cross-validation with \code{\link[adegenet:xvalDapc]{adegenet::xvalDapc()}}.}
 
 \item{dapc_n_da}{Integer or \code{NULL}. Number of discriminant functions to
 retain. If \code{NULL} (default), \code{n_groups - 1} is used for each block (the
 maximum possible number of discriminant axes).}
 
+\item{dapc_xval_rep}{Integer. Number of cross-validation replicates per
+number of principal components. Default is \code{30}.}
+
 \item{dapc_min_n}{Integer. Minimum number of specimens a taxon must have,
-within a given trait block, to be retained in the DAPC for that block.
-Taxa with fewer specimens are dropped block-by-block. Default is \code{3}.}
+within a given trait block, to be retained (only used when
+\code{dapc_use_taxon = TRUE}). Default is \code{3}.}
 
 \item{dapc_ellipse}{Numeric. Confidence level (between 0 and 1) used for
-the per-taxon normal confidence ellipses drawn on the discriminant-scores
+the per-group normal confidence ellipses drawn on the discriminant-scores
 scatterplot. Default is \code{0.95}.}
+
+\item{save_xlsx}{Logical. If \code{TRUE} (default), saves the per-block and
+summary Excel workbooks.}
 
 \item{file_formats}{Character vector specifying which image formats to
 save. One or more of \code{"pdf"} and \code{"jpeg"}. Default is
 \code{c("pdf", "jpeg")}.}
 
 \item{verbose}{Logical. If \code{TRUE} (default), prints progress messages,
-including removed taxa, skipped blocks, retained components, and the
-output directory, to the console.}
+including removed taxa, skipped blocks, the number of groups and
+components retained, and the output directory, to the console.}
 }
 \value{
 Invisibly returns a data frame summarizing the blocks successfully
-analyzed, with one row per block and columns \code{block}, \code{n}, \code{n_groups},
-\code{n_pca}, and \code{n_da}; or invisibly returns \code{NULL} if no block could be
-analyzed.
+analyzed, with one row per block and columns \code{block}, \code{mode} (\code{"find"} or
+\code{"taxon"}), \code{n}, \code{n_taxa}, \code{n_groups}, \code{n_pca}, \code{n_da}, \code{xval_success}
+(cross-validated assignment success with the retained components) and
+\code{ari} (adjusted Rand index between groups found and taxa; \code{NA} when
+\code{dapc_use_taxon = TRUE}); or invisibly returns \code{NULL} if no block could be
+analyzed. The group of every specimen, the membership probabilities and,
+when groups were found, the taxa-by-groups table of each block are kept
+in the \code{"details"} attribute.
 
-The function is primarily called for its side effects: discriminant-score
-scatterplots, membership-probability barplots, and per-block and summary
-Excel workbooks are written to disk for each analyzed trait block.
+The function is primarily called for its side effects: figures and Excel
+workbooks are written to disk for each analyzed trait block.
 }
 \description{
-Performs a discriminant analysis of principal components (DAPC), via
-\code{\link[stats:prcomp]{stats::prcomp()}} followed by \code{\link[adegenet:dapc]{adegenet::dapc()}}, on morphological trait
-blocks derived from a morphometric matrix, and generates a standard set
-of diagnostic figures and spreadsheets for each trait block analyzed. The
-function is designed to work directly on the objects produced by
+Performs a discriminant analysis of principal components (DAPC; Jombart
+et al. 2010), via \pkg{adegenet}, on morphological trait blocks derived
+from a morphometric matrix, and generates a standard set of diagnostic
+figures and spreadsheets for each trait block analyzed. The function is
+designed to work directly on the objects produced by
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}.
 
-For each requested trait block, the function fits a PCA on the scaled
-morphological traits, retains a subset of principal components, runs
-\code{\link[adegenet:dapc]{adegenet::dapc()}} on the retained components using taxon as the
-grouping variable, saves a discriminant-scores scatterplot (LD1 x LD2)
-with confidence ellipses per taxon, saves a membership-probability
-barplot showing each specimen's assignment probability to every taxon,
-and saves an Excel workbook with the posterior membership probabilities
-and discriminant scores.
+\code{morph_dapc()} answers the question \emph{which groups do the data form?} By
+default (\code{dapc_use_taxon = FALSE}) the groups are found from the traits
+alone, without using the taxa, with \code{\link[adegenet:find.clusters]{adegenet::find.clusters()}} (k-means
+on principal components, with the number of groups chosen by BIC), and
+are then compared with the taxa. With \code{dapc_use_taxon = TRUE} the \code{taxon}
+column is used as the a priori grouping, which is useful when there are
+many traits for few specimens. In both cases the number of principal
+components kept before the discriminant step is chosen by
+cross-validation (\code{\link[adegenet:xvalDapc]{adegenet::xvalDapc()}}).
+
+To test whether the taxa differ, use \code{\link[=morph_cva]{morph_cva()}}; to assess whether
+specimens can be assigned to the right taxon using all traits, use
+\code{\link[=morph_lda]{morph_lda()}}.
 }
 \details{
 \code{morph_dapc()} expects \code{analysis_data} as produced by
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}: a numeric data frame with \code{id} and \code{taxon}
 columns plus one column per morphological trait, with specimen IDs as row
 names. The trait blocks (\code{"veg"}, \code{"flo"}, \code{"fru"}, or any subset thereof)
-are not passed in separately — they are read directly from the
-\code{"base_cols"} attribute that \code{\link[=morph_matrix_setting]{morph_matrix_setting()}} attaches to
-\code{analysis_data}. If \code{analysis_data} has no \code{"base_cols"} attribute (e.g.
-it was not built with \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}, or the attribute was
-dropped by an intervening subsetting operation), the function stops with
-an informative error.
+are read directly from the \code{"base_cols"} attribute that
+\code{\link[=morph_matrix_setting]{morph_matrix_setting()}} attaches to \code{analysis_data}. If \code{analysis_data}
+has no \code{"base_cols"} attribute, the function stops with an informative
+error.
 
 The \code{dapc_blocks} argument controls which trait sets are analyzed:
 
@@ -104,56 +134,88 @@ full combination of these blocks (\code{"vegflo"}, \code{"vegfru"}, \code{"flofr
 DAPC only on the requested block(s), individually.
 }
 
-For each trait block, the grouping variable is the \code{taxon} column of
-\code{analysis_data}. Rows with a missing taxon are dropped, and any taxon
-with fewer than \code{dapc_min_n} specimens (after that step) is removed from
-the block entirely, with a message identifying the removed taxa. Blocks
-left with fewer than 2 taxa are skipped with a warning.
+\strong{Specimens and traits.} Specimens with no observed trait in a block are
+dropped. With \code{dapc_use_taxon = TRUE}, specimens with a missing taxon are
+also dropped, and any taxon with fewer than \code{dapc_min_n} specimens is
+removed from the block, with a message. With \code{dapc_use_taxon = FALSE}, the
+taxon is used only to compare with the groups found, so no specimen is
+dropped for its taxon (a missing taxon is shown as \code{"(no taxon)"}).
+Missing trait values are imputed with the column mean, traits with zero
+variance are dropped, and the remaining traits are centred and scaled
+(\code{\link[base:scale]{base::scale()}}). A block is skipped, with a warning, if fewer than 2
+traits remain or if there are not enough specimens for the groups.
 
-Within each retained block, missing trait values are imputed with the
-column mean, and any trait with zero variance is dropped. A block is
-skipped, with a warning, if fewer than 2 traits remain, or if the number
-of specimens does not exceed the number of taxa. Remaining traits are
-centred and scaled (\code{\link[base:scale]{base::scale()}}) before a principal component
-analysis is fit with \code{\link[stats:prcomp]{stats::prcomp()}} (\code{scale. = FALSE}, since the
-traits are already scaled).
+\strong{Finding groups} (\code{dapc_use_taxon = FALSE}). \code{\link[adegenet:find.clusters]{adegenet::find.clusters()}}
+runs k-means on all principal components of the block for every number
+of groups from 1 to \code{dapc_max_k} and computes the BIC of each solution.
+The number of groups is chosen automatically with the \code{"diffNgroup"}
+criterion of \pkg{adegenet}, unless it is fixed with \code{dapc_n_clust}. The
+BIC curve is saved so that the choice can be checked. Because k-means
+starts from random centres, set a seed with \code{\link[=set.seed]{set.seed()}} for reproducible
+groups.
 
-The number of principal components retained for the discriminant step is
-controlled by \code{dapc_n_pca}: if \code{NULL} (default), the smallest number of
-components explaining at least 80\% of the cumulative variance is used
-(with a minimum of 2 and a maximum of \code{nrow - 1}); otherwise the supplied
-value is used, capped at the number of components available. The number
-of discriminant functions is controlled by \code{dapc_n_da}: if \code{NULL}
-(default), \code{n_groups - 1} is used (the maximum possible); otherwise the
-supplied value is used, capped at \code{n_groups - 1}. Discriminant functions
-are then fit with \code{\link[adegenet:dapc]{adegenet::dapc()}} on the retained principal
-components.
+\strong{Number of principal components.} If \code{dapc_n_pca = NULL} (default),
+\code{\link[adegenet:xvalDapc]{adegenet::xvalDapc()}} fits the DAPC with an increasing number of
+principal components, each time on a random 90\% of the specimens, and
+assigns the remaining 10\%; this is repeated \code{dapc_xval_rep} times. The
+number of components with the lowest mean squared error of the
+assignment success is kept, as recommended by Jombart & Collins. If
+\code{dapc_n_pca} is a number, that number is used and its cross-validated
+success is still reported. The success is the mean proportion of
+held-out specimens assigned to their own group, averaged over groups, so
+it is comparable with the balanced accuracy of \code{\link[=morph_lda]{morph_lda()}}. When the
+groups were found with \code{\link[adegenet:find.clusters]{adegenet::find.clusters()}} on the same data, this
+success measures how consistent the groups are, not independent evidence
+that they exist.
+
+The number of discriminant functions is controlled by \code{dapc_n_da}: if
+\code{NULL} (default), \code{n_groups - 1} is used; otherwise the supplied value is
+used, capped at \code{n_groups - 1}.
+
+\strong{Membership probabilities.} The membership plot (compoplot) shows, for
+each specimen, its posterior probability of belonging to each group, with
+one panel per taxon. With groups found from the data, it shows how the
+specimens of each taxon are split among the groups. These probabilities
+come from the model fitted to all specimens, so they are more optimistic
+than the cross-validated probabilities of \code{\link[=morph_lda]{morph_lda()}}.
+
+\strong{Comparison with the taxa} (\code{dapc_use_taxon = FALSE}). A contingency
+table of taxa by groups found is saved, and the agreement between the two
+partitions is summarized by the adjusted Rand index (Hubert & Arabie
+1985): 1 when the groups match the taxa exactly and close to 0 when they
+agree no more than expected by chance.
 
 Taxon colours are taken from the \code{"taxon_colors"} attribute attached to
-\code{analysis_data} by \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}, so that each taxon keeps the
-same colour used in other plots (e.g. \code{\link[=morph_pca]{morph_pca()}}, \code{\link[=morph_cva]{morph_cva()}},
-\code{\link[=morph_boxplots]{morph_boxplots()}}). If this attribute is missing, or lacks an entry for
-a taxon retained in a given block, colours are generated automatically
-from the \code{viridis} palette for the affected taxa, with a warning.
+\code{analysis_data} by \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}. If this attribute is missing,
+or lacks an entry for a taxon, colours are generated automatically from
+the \code{viridis} palette, with a warning. Groups found from the data are
+coloured with the \code{viridis} palette.
 
 Output files are written to a date-specific directory inside \code{Figs_DAPC}.
 For each analyzed block, the following files are generated:
 
 \itemize{
-\item a discriminant-scores scatterplot (LD1 x LD2, or LD1 alone if
-only one discriminant function is available), with a normal confidence
-ellipse per taxon at level \code{dapc_ellipse} (\code{"DAPC_scatter_"} prefix);
-\item a membership-probability barplot, with one panel per taxon and
-one bar per specimen, showing the posterior probability of assignment
-to each taxon (\code{"DAPC_membership_"} prefix);
-\item an Excel workbook with the posterior membership probabilities and
-discriminant scores (\code{"DAPC_"} prefix, \code{.xlsx}).
+\item a discriminant-scores scatterplot (LD1 x LD2), with a normal
+confidence ellipse per group at level \code{dapc_ellipse}; with a single
+discriminant function (two groups), a density plot of LD1 per group
+(\code{"DAPC_scatter_"} prefix);
+\item a membership-probability plot, with one panel per taxon and one
+bar per specimen (\code{"DAPC_membership_"} prefix);
+\item the cross-validation curve of assignment success by number of
+principal components (\code{"DAPC_xval_"} prefix);
+\item with \code{dapc_use_taxon = FALSE}, the BIC curve of
+\code{\link[adegenet:find.clusters]{adegenet::find.clusters()}} (\code{"DAPC_BIC_"} prefix) and a heat map of
+taxa by groups found (\code{"DAPC_taxon_vs_groups_"} prefix);
+\item an Excel workbook with the membership probabilities, discriminant
+scores, cross-validation results and, when groups were found, the BIC
+values and the taxa-by-groups table (\code{"DAPC_"} prefix, \code{.xlsx}; only
+if \code{save_xlsx = TRUE}).
 }
 
 Plots are saved in the formats specified by \code{file_formats}. Once every
 requested block has been processed, a \code{"DAPC_summary.xlsx"} file
 collecting one row per successfully analyzed block is written to the same
-output directory.
+output directory (if \code{save_xlsx = TRUE}).
 }
 \examples{
 \dontrun{
@@ -167,33 +229,49 @@ res <- morph_matrix_setting(
   fru_first = "fruit_stipe_length/FRSTlng"
 )
 
-# Run DAPC on every individual block and every block combination
+# Find groups in every block and block combination and compare them with
+# the taxa
+set.seed(1)
 morph_dapc(
   analysis_data = res,
   dapc_blocks = "all"
 )
 
-# Run DAPC on the vegetative block only, retaining 5 PCs
+# Force 4 groups in the vegetative block
 morph_dapc(
   analysis_data = res,
   dapc_blocks = "veg",
-  dapc_n_pca = 5
+  dapc_n_clust = 4
 )
 
-# Run DAPC on selected blocks, requiring at least 5 specimens per taxon,
-# saving PDF output only
+# Use the taxa as a priori groups (many traits, few specimens)
 morph_dapc(
   analysis_data = res,
   dapc_blocks = c("veg", "flo"),
+  dapc_use_taxon = TRUE,
   dapc_min_n = 5,
   file_formats = "pdf"
 )
 }
 
 }
+\references{
+Hubert, L. & Arabie, P. (1985). Comparing partitions. \emph{Journal of
+Classification} 2: 193-218. \doi{10.1007/BF01908075}
+
+Jombart, T. (2008). adegenet: a R package for the multivariate analysis of
+genetic markers. \emph{Bioinformatics} 24: 1403-1405.
+\doi{10.1093/bioinformatics/btn129}
+
+Jombart, T., Devillard, S. & Balloux, F. (2010). Discriminant analysis of
+principal components: a new method for the analysis of genetically
+structured populations. \emph{BMC Genetics} 11: 94.
+\doi{10.1186/1471-2156-11-94}
+}
 \seealso{
-\code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
-\code{\link[=morph_pca]{morph_pca()}},
+\code{\link[=morph_lda]{morph_lda()}},
 \code{\link[=morph_cva]{morph_cva()}},
-\code{\link[=morph_boxplots]{morph_boxplots()}}
+\code{\link[=morph_kmeans]{morph_kmeans()}},
+\code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
+\code{\link[=morph_pca]{morph_pca()}}
 }

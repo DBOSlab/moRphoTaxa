@@ -9,6 +9,10 @@ morph_cva(
   cva_blocks = "all",
   cva_ellipse = 0.95,
   cva_min_n = 3,
+  cva_test = c("Pillai", "Wilks", "Hotelling-Lawley", "Roy"),
+  cva_perm = 0,
+  cva_p_adjust = "holm",
+  save_xlsx = TRUE,
   file_formats = c("pdf", "jpeg"),
   verbose = TRUE
 )
@@ -34,6 +38,21 @@ scatterplot. Default is \code{0.95}.}
 within a given trait block, to be retained in the CVA for that block.
 Taxa with fewer specimens are dropped block-by-block. Default is \code{3}.}
 
+\item{cva_test}{Character. MANOVA statistic printed and kept in the
+summary: \code{"Pillai"} (default), \code{"Wilks"}, \code{"Hotelling-Lawley"} or
+\code{"Roy"}. All four are saved in the Excel workbook.}
+
+\item{cva_perm}{Integer. Number of permutations for the pairwise
+Mahalanobis distance test. \code{0} (default) skips it and only the Hotelling
+T^2 test is reported.}
+
+\item{cva_p_adjust}{Character. Method used by \code{\link[stats:p.adjust]{stats::p.adjust()}} to
+adjust the pairwise p-values for the number of pairs. Default is
+\code{"holm"}.}
+
+\item{save_xlsx}{Logical. If \code{TRUE} (default), saves the per-block and
+summary Excel workbooks.}
+
 \item{file_formats}{Character vector specifying which image formats to
 save. One or more of \code{"pdf"} and \code{"jpeg"}. Default is
 \code{c("pdf", "jpeg")}.}
@@ -45,8 +64,11 @@ output directory, to the console.}
 \value{
 Invisibly returns a data frame summarizing the blocks successfully
 analyzed, with one row per block and columns \code{block}, \code{n}, \code{n_groups},
-\code{can1_pct}, and \code{can1_r}; or invisibly returns \code{NULL} if no block could be
-analyzed.
+\code{can1_pct}, \code{can1_r}, \code{manova_test}, \code{manova_stat}, \code{manova_F},
+\code{manova_df1}, \code{manova_df2}, \code{manova_p}, \code{n_pairs} and \code{n_pairs_sig}
+(pairs with adjusted Hotelling p < 0.05); or invisibly returns \code{NULL} if
+no block could be analyzed. The MANOVA table and the pairwise distance
+table of each block are kept in the \code{"details"} attribute.
 
 The function is primarily called for its side effects: canonical-scores
 scatterplots, coefficient and structure barplots, and per-block and
@@ -60,14 +82,24 @@ generates a standard set of diagnostic figures and spreadsheets for each
 trait block analyzed. The function is designed to work directly on the
 objects produced by \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}.
 
+\code{morph_cva()} answers the question \emph{do the taxa differ, and which pairs
+differ?} It reports the MANOVA test of overall differences among taxa and
+the Mahalanobis distance between every pair of taxa, with a test for each
+pair. To ask whether individual specimens can be assigned to the right
+taxon, use \code{\link[=morph_lda]{morph_lda()}}; to find groups without using the taxa, use
+\code{\link[=morph_dapc]{morph_dapc()}}.
+
 For each requested trait block, the function fits a one-way MANOVA on the
 (scaled) morphological traits by taxon, derives canonical variates from
-the MANOVA sums-of-squares-and-cross-products matrices, saves a canonical-scores scatterplot (Can1 x Can2)
-with confidence ellipses per taxon, saves a barplot of standardized
+the MANOVA sums-of-squares-and-cross-products matrices, tests the
+differences among taxa (MANOVA and pairwise Mahalanobis distances), saves
+a canonical-scores scatterplot (Can1 x Can2) with confidence ellipses per
+taxon and the taxon means with their confidence regions, saves a barplot of standardized
 canonical coefficients for the first canonical axis, saves a barplot of
 structure coefficients (trait-axis correlations) for the first canonical
 axis, and saves an Excel workbook with the block summary, canonical
-scores, standardized coefficients, and structure coefficients.
+scores, standardized coefficients, structure coefficients, MANOVA tests,
+and pairwise distances.
 }
 \details{
 \code{morph_cva()} expects \code{analysis_data} as produced by
@@ -110,6 +142,34 @@ standardized and structure coefficients), implemented internally so that
 \pkg{moRphoTaxa} does not depend on \pkg{candisc} and its 3D-graphics
 dependency \pkg{rgl}.
 
+\strong{MANOVA.} The four classical statistics (Pillai, Wilks,
+Hotelling-Lawley and Roy) are computed with \code{\link[stats:summary.manova]{stats::summary.manova()}} and
+saved; the one chosen in \code{cva_test} is printed and kept in the summary.
+Pillai's trace (the default) is the most robust to unequal covariance
+matrices and unequal group sizes (Olson 1974). The test needs more
+specimens than traits plus taxa; otherwise it is reported as \code{NA} with a
+warning.
+
+\strong{Pairwise Mahalanobis distances.} For every pair of taxa, the
+Mahalanobis distance D between the taxon means is computed with the pooled
+within-taxon covariance matrix of all taxa in the block (the MANOVA error
+matrix). Each pair is tested with a two-sample Hotelling T^2 test based on
+that pooled covariance, F = (m - p + 1) / (m p) T^2 with p and m - p + 1
+degrees of freedom, where m = n - g is the error degrees of freedom. If
+\code{cva_perm > 0}, a permutation test is added: taxon labels are shuffled
+across all specimens, the pooled covariance and all distances are
+recomputed, and the p-value is the proportion of permutations with a
+distance at least as large as the observed one. p-values are adjusted for
+the number of pairs with \code{cva_p_adjust}.
+
+\strong{Confidence regions of the means.} Canonical scores are scaled so that
+the pooled within-taxon variance of every axis is 1. The confidence
+region of a taxon mean on the Can1 x Can2 plane is therefore a circle of
+radius \code{sqrt(qchisq(cva_ellipse, 2) / n_taxon)} around its centroid
+(an interval of half-width \code{qnorm((1 + cva_ellipse) / 2) / sqrt(n_taxon)}
+when there is a single axis). Non-overlapping circles indicate taxa whose
+means differ; the dashed ellipses show the spread of the specimens.
+
 Taxon colours are taken from the \code{"taxon_colors"} attribute attached to
 \code{analysis_data} by \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}, so that each taxon keeps the
 same colour used in other plots (e.g. \code{\link[=morph_pca]{morph_pca()}},
@@ -121,22 +181,25 @@ Output files are written to a date-specific directory inside \code{Figs_CVA}.
 For each analyzed block, the following files are generated:
 
 \itemize{
-\item a canonical-scores scatterplot (Can1 x Can2, or Can1 alone if only
-one canonical axis is available), with a normal confidence ellipse per
-taxon at level \code{cva_ellipse} (\code{"CVA_scatter_"} prefix);
+\item a canonical-scores scatterplot (Can1 x Can2), with a normal
+confidence ellipse per taxon at level \code{cva_ellipse} and each taxon mean
+with its confidence region; with only one canonical axis (two taxa), a
+density plot of Can1 per taxon with the taxon means and their confidence
+intervals (\code{"CVA_scatter_"} prefix);
 \item a barplot of standardized canonical coefficients for Can1
 (\code{"CVA_coefficients_"} prefix);
 \item a barplot of structure coefficients for Can1, with reference lines
 at |r| = 0.3 (\code{"CVA_structure_"} prefix);
-\item an Excel workbook with the block summary, canonical scores,
-standardized coefficients, and structure coefficients
-(\code{"CVA_"} prefix, \code{.xlsx}).
+\item an Excel workbook with the block summary, MANOVA tests, pairwise
+Mahalanobis distances and tests, the distance matrix, canonical scores,
+standardized coefficients, and structure coefficients (\code{"CVA_"} prefix,
+\code{.xlsx}; only if \code{save_xlsx = TRUE}).
 }
 
 Plots are saved in the formats specified by \code{file_formats}. Once every
 requested block has been processed, a \code{"CVA_summary.xlsx"} file
 collecting one row per successfully analyzed block is written to the same
-output directory.
+output directory (if \code{save_xlsx = TRUE}).
 }
 \examples{
 \dontrun{
@@ -163,6 +226,14 @@ morph_cva(
   cva_ellipse = 0.90
 )
 
+# Wilks' lambda and a permutation test for the pairwise distances
+morph_cva(
+  analysis_data = res,
+  cva_blocks = "veg",
+  cva_test = "Wilks",
+  cva_perm = 999
+)
+
 # Run CVA on selected blocks, requiring at least 5 specimens per taxon,
 # saving PDF output only
 morph_cva(
@@ -174,7 +245,14 @@ morph_cva(
 }
 
 }
+\references{
+Campbell, N. A. & Atchley, W. R. (1981). The geometry of canonical variate
+analysis. \emph{Systematic Zoology} 30: 268-280. \doi{10.1093/sysbio/30.3.268}
+}
 \seealso{
+\code{\link[=morph_lda]{morph_lda()}},
+\code{\link[=morph_dapc]{morph_dapc()}},
+\code{\link[=morph_permanova]{morph_permanova()}},
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[=morph_pca]{morph_pca()}},
 \code{\link[=morph_boxplots]{morph_boxplots()}}

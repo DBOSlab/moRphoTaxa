@@ -147,6 +147,14 @@
 #' heatmaps, and (when `save_xlsx = TRUE`) spreadsheets of results are
 #' written to disk.
 #'
+#' @references
+#' Dunn, O. J. (1964). Multiple comparisons using rank sums. *Technometrics*
+#' 6: 241-252. \doi{10.2307/1266041}
+#'
+#' Kruskal, W. H. & Wallis, W. A. (1952). Use of ranks in one-criterion
+#' variance analysis. *Journal of the American Statistical Association* 47:
+#' 583-621. \doi{10.1080/01621459.1952.10483441}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_pca()],

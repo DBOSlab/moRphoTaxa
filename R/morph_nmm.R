@@ -151,6 +151,15 @@
 #' uncertainty plots, and (when `save_xlsx = TRUE`) spreadsheets of group
 #' assignments, are written to disk for each analyzed trait block.
 #'
+#' @references
+#' Fraley, C. & Raftery, A. E. (2002). Model-based clustering, discriminant
+#' analysis, and density estimation. *Journal of the American Statistical
+#' Association* 97: 611-631. \doi{10.1198/016214502760047131}
+#'
+#' Scrucca, L., Fop, M., Murphy, T. B. & Raftery, A. E. (2016). mclust 5:
+#' clustering, classification and density estimation using Gaussian finite
+#' mixture models. *The R Journal* 8: 289-317. \doi{10.32614/RJ-2016-021}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_pca()],

@@ -127,6 +127,10 @@
 #' `save_xlsx = TRUE`) spreadsheets of results are written to disk for each
 #' analyzed block x group combination.
 #'
+#' @references
+#' Sokal, R. R. & Rohlf, F. J. (1995). *Biometry*. 3rd ed. W. H. Freeman, New
+#' York.
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_pca()],

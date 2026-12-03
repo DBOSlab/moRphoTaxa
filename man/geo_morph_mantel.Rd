@@ -175,6 +175,10 @@ res <- geo_morph_mantel(
 }
 
 }
+\references{
+Mantel, N. (1967). The detection of disease clustering and a generalized
+regression approach. \emph{Cancer Research} 27: 209-220.
+}
 \seealso{
 \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}, \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[=geo_bioclim_exploratory]{geo_bioclim_exploratory()}}

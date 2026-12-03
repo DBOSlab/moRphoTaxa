@@ -142,6 +142,15 @@
 #'   (`"EPSG:4326"`) built from the retained records.}
 #' }
 #'
+#' @references
+#' Fick, S. E. & Hijmans, R. J. (2017). WorldClim 2: new 1-km spatial
+#' resolution climate surfaces for global land areas. *International Journal
+#' of Climatology* 37: 4302-4315. \doi{10.1002/joc.5086}
+#'
+#' Poggio, L. et al. (2021). SoilGrids 2.0: producing soil information for
+#' the globe with quantified spatial uncertainty. *SOIL* 7: 217-240.
+#' \doi{10.5194/soil-7-217-2021}
+#'
 #' @seealso
 #' [morph_matrix_setting()]
 #'

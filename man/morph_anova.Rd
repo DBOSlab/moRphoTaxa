@@ -180,6 +180,10 @@ morph_anova(
 }
 
 }
+\references{
+Sokal, R. R. & Rohlf, F. J. (1995). \emph{Biometry}. 3rd ed. W. H. Freeman, New
+York.
+}
 \seealso{
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[=morph_pca]{morph_pca()}},

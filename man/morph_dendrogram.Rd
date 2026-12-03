@@ -169,6 +169,15 @@ morph_dendrogram(
 }
 
 }
+\references{
+Rousseeuw, P. J. (1987). Silhouettes: a graphical aid to the
+interpretation and validation of cluster analysis. \emph{Journal of
+Computational and Applied Mathematics} 20: 53-65.
+\doi{10.1016/0377-0427(87)90125-7}
+
+Sokal, R. R. & Rohlf, F. J. (1962). The comparison of dendrograms by
+objective methods. \emph{Taxon} 11: 33-40. \doi{10.2307/1217208}
+}
 \seealso{
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[=morph_pca]{morph_pca()}}

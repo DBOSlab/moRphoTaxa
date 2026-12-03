@@ -219,6 +219,16 @@
 #'   if `save = FALSE`.}
 #' }
 #'
+#' @references
+#' Araújo, M. B. & New, M. (2007). Ensemble forecasting of species
+#' distributions. *Trends in Ecology & Evolution* 22: 42-47.
+#' \doi{10.1016/j.tree.2006.09.010}
+#'
+#' Velazco, S. J. E., Rose, M. B., Andrade, A. F. A., Minoli, I. & Franklin,
+#' J. (2022). flexsdm: an R package for supporting a comprehensive and
+#' flexible species distribution modelling workflow. *Methods in Ecology and
+#' Evolution* 13: 1661-1669. \doi{10.1111/2041-210X.13874}
+#'
 #' @seealso
 #' [geo_matrix_setting()], [geo_bioclim_maps()]
 #'

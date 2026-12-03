@@ -222,6 +222,15 @@ perm
 }
 
 }
+\references{
+Anderson, M. J. (2001). A new method for non-parametric multivariate
+analysis of variance. \emph{Austral Ecology} 26: 32-46.
+\doi{10.1111/j.1442-9993.2001.01070.pp.x}
+
+Anderson, M. J. (2006). Distance-based tests for homogeneity of
+multivariate dispersions. \emph{Biometrics} 62: 245-253.
+\doi{10.1111/j.1541-0420.2005.00440.x}
+}
 \seealso{
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[=morph_pcoa]{morph_pcoa()}},

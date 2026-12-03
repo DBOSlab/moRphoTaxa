@@ -116,6 +116,10 @@
 #' \code{output_dir} and, when \code{verbose = TRUE}, a summary is printed to
 #' the console.
 #'
+#' @references
+#' Mantel, N. (1967). The detection of disease clustering and a generalized
+#' regression approach. *Cancer Research* 27: 209-220.
+#'
 #' @seealso
 #' [geo_matrix_setting()], [morph_matrix_setting()],
 #' [geo_bioclim_exploratory()]

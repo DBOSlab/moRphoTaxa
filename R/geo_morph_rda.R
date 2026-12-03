@@ -226,6 +226,14 @@
 #' The function is also called for its side effects: figures and Excel
 #' workbooks are written to \code{output_dir}.
 #'
+#' @references
+#' Josse, J. & Husson, F. (2016). missMDA: a package for handling missing
+#' values in multivariate data analysis. *Journal of Statistical Software*
+#' 70(1): 1-31. \doi{10.18637/jss.v070.i01}
+#'
+#' Rao, C. R. (1964). The use and interpretation of principal component
+#' analysis in applied research. *Sankhya A* 26: 329-358.
+#'
 #' @seealso
 #' [morph_matrix_setting()], [geo_matrix_setting()],
 #' [geo_bioclim_exploratory()], [geo_morph_mantel()]

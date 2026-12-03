@@ -102,6 +102,15 @@
 #' and other intermediate objects (`bio_matrix`, `cor_mat`, `pca_res`,
 #' `summary_table`) stay internal to the function.
 #'
+#' @references
+#' Dormann, C. F. et al. (2013). Collinearity: a review of methods to deal
+#' with it and a simulation study evaluating their performance. *Ecography*
+#' 36: 27-46. \doi{10.1111/j.1600-0587.2012.07348.x}
+#'
+#' Jolliffe, I. T. & Cadima, J. (2016). Principal component analysis: a
+#' review and recent developments. *Philosophical Transactions of the Royal
+#' Society A* 374: 20150202. \doi{10.1098/rsta.2015.0202}
+#'
 #' @seealso
 #' [geo_matrix_setting()], [morph_matrix_setting()]
 #'

@@ -109,6 +109,11 @@ morph_normality(
 }
 
 }
+\references{
+Shapiro, S. S. & Wilk, M. B. (1965). An analysis of variance test for
+normality (complete samples). \emph{Biometrika} 52: 591-611.
+\doi{10.1093/biomet/52.3-4.591}
+}
 \seealso{
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[stats:shapiro.test]{stats::shapiro.test()}},

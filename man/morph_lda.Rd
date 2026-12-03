@@ -71,6 +71,12 @@ are separable rather than merely different in the training data: a
 cross-validated confusion matrix, accuracy and balanced accuracy, a
 permutation test, and the cross-validated posterior probability of every
 specimen.
+
+\code{morph_lda()} answers the question \emph{can a specimen be assigned to the
+right taxon from its traits?} It always uses all traits of the block. To
+test whether taxa differ and which pairs differ, use \code{\link[=morph_cva]{morph_cva()}}; to
+reduce many traits to a few principal components first, or to find groups
+without using the taxa, use \code{\link[=morph_dapc]{morph_dapc()}}.
 }
 \details{
 \code{analysis_data} must come from \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}; trait blocks are
@@ -115,13 +121,23 @@ value is \code{1 / (1 + lda_perm)} (0.001 with 999 permutations; report it as
 \strong{Posterior probabilities.} Specimens that are misclassified, or whose
 largest cross-validated posterior is below 0.90, are flagged \code{uncertain};
 the full table is saved so any other threshold can be applied afterwards.
+A membership plot shows these cross-validated posteriors as one stacked
+bar per specimen, with one panel per group, so specimens of doubtful
+identity stand out.
+
+\strong{Many traits, few specimens.} When the number of traits approaches the
+number of specimens, the pooled covariance is poorly estimated and the
+LDA overfits; a warning suggests \code{\link[=morph_dapc]{morph_dapc()}} with
+\code{dapc_use_taxon = TRUE}, which reduces the traits to principal components
+chosen by cross-validation before the discriminant step.
 
 \strong{Complete-case check.} If some specimens had values imputed, the
 cross-validation is also run on complete cases only (\code{n_cc}, \code{acc_cv_cc},
 \code{bal_acc_cv_cc}) to show whether imputation affects the result.
 
 Output files go to a date-specific directory inside \code{Figs.LDA}: scores,
-loadings and (with \code{lda_cv}) permutation-null plots, spreadsheets of scores
+loadings and (with \code{lda_cv}) membership (\verb{LDA_membership_*}) and
+permutation-null plots, spreadsheets of scores
 (\verb{LDA_scores_*}), loadings (\verb{LDA_loadings_*}) and cross-validation results
 (\verb{LDA_cv_*}, sheets \code{Summary}, \code{Confusion}, \code{Posteriors}), and a combined
 \code{LDA_summary.xlsx}.
@@ -152,7 +168,15 @@ subset(attr(out, "details")[["veg"]]$posteriors, uncertain)
 }
 
 }
+\references{
+Fisher, R. A. (1936). The use of multiple measurements in taxonomic
+problems. \emph{Annals of Eugenics} 7: 179-188.
+\doi{10.1111/j.1469-1809.1936.tb02137.x}
+
+Venables, W. N. & Ripley, B. D. (2002). \emph{Modern Applied Statistics with
+S}. 4th ed. Springer, New York.
+}
 \seealso{
-\code{\link[=morph_matrix_setting]{morph_matrix_setting()}}, \code{\link[=morph_pca]{morph_pca()}}, \code{\link[=morph_kmeans]{morph_kmeans()}}, \code{\link[=morph_nmm]{morph_nmm()}},
-\code{\link[=morph_anova]{morph_anova()}}, \code{\link[=morph_kruskal]{morph_kruskal()}}
+\code{\link[=morph_cva]{morph_cva()}}, \code{\link[=morph_dapc]{morph_dapc()}}, \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}, \code{\link[=morph_pca]{morph_pca()}},
+\code{\link[=morph_kmeans]{morph_kmeans()}}, \code{\link[=morph_nmm]{morph_nmm()}}, \code{\link[=morph_anova]{morph_anova()}}, \code{\link[=morph_kruskal]{morph_kruskal()}}
 }

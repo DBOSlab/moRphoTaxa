@@ -101,6 +101,11 @@
 #' As a side effect, one NMDS ordination plot per analyzed block is written
 #' to disk.
 #'
+#' @references
+#' Kruskal, J. B. (1964). Multidimensional scaling by optimizing goodness of
+#' fit to a nonmetric hypothesis. *Psychometrika* 29: 1-27.
+#' \doi{10.1007/BF02289565}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_pca()],

@@ -73,6 +73,11 @@
 #' normality tests, prints summaries to the console, and writes figures and
 #' Excel files to disk.
 #'
+#' @references
+#' Shapiro, S. S. & Wilk, M. B. (1965). An analysis of variance test for
+#' normality (complete samples). *Biometrika* 52: 591-611.
+#' \doi{10.1093/biomet/52.3-4.591}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [stats::shapiro.test()],

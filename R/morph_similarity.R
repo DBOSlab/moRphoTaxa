@@ -100,6 +100,10 @@
 #' result tables, and (if requested) scatter plots are written to
 #' `output_dir`.
 #'
+#' @references
+#' Sokal, R. R. & Rohlf, F. J. (1995). *Biometry*. 3rd ed. W. H. Freeman, New
+#' York.
+#'
 #' @seealso [morph_matrix_setting()]
 #'
 #' @examples

@@ -164,6 +164,15 @@
 #' ordination plots, and per-block and summary Excel workbooks are written to
 #' disk for each analyzed trait block.
 #'
+#' @references
+#' Anderson, M. J. (2001). A new method for non-parametric multivariate
+#' analysis of variance. *Austral Ecology* 26: 32-46.
+#' \doi{10.1111/j.1442-9993.2001.01070.pp.x}
+#'
+#' Anderson, M. J. (2006). Distance-based tests for homogeneity of
+#' multivariate dispersions. *Biometrics* 62: 245-253.
+#' \doi{10.1111/j.1541-0420.2005.00440.x}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_pcoa()],

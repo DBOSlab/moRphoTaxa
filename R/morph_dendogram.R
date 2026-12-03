@@ -129,6 +129,15 @@
 #' and vertical/horizontal dendrograms are written to disk for each analyzed
 #' trait block.
 #'
+#' @references
+#' Rousseeuw, P. J. (1987). Silhouettes: a graphical aid to the
+#' interpretation and validation of cluster analysis. *Journal of
+#' Computational and Applied Mathematics* 20: 53-65.
+#' \doi{10.1016/0377-0427(87)90125-7}
+#'
+#' Sokal, R. R. & Rohlf, F. J. (1962). The comparison of dendrograms by
+#' objective methods. *Taxon* 11: 33-40. \doi{10.2307/1217208}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_pca()]

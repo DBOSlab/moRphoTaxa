@@ -146,6 +146,15 @@
 #' trait-correlation plots, eigenvalue plots and (when applicable) pairwise
 #' axis scatterplot panels are written to disk for each analyzed trait block.
 #'
+#' @references
+#' Gower, J. C. (1966). Some distance properties of latent root and vector
+#' methods used in multivariate analysis. *Biometrika* 53: 325-338.
+#' \doi{10.1093/biomet/53.3-4.325}
+#'
+#' Paradis, E. & Schliep, K. (2019). ape 5.0: an environment for modern
+#' phylogenetics and evolutionary analyses in R. *Bioinformatics* 35:
+#' 526-528. \doi{10.1093/bioinformatics/bty633}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_pca()],

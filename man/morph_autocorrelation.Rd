@@ -182,6 +182,10 @@ res <- morph_autocorrelation(
 }
 
 }
+\references{
+Legendre, P. & Legendre, L. (2012). \emph{Numerical Ecology}. 3rd English ed.
+Elsevier, Amsterdam.
+}
 \seealso{
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}}, \code{\link[=geo_matrix_setting]{geo_matrix_setting()}},
 \code{\link[=geo_morph_mantel]{geo_morph_mantel()}}

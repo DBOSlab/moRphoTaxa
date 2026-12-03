@@ -95,6 +95,11 @@
 #' variable-contribution plots, and (when applicable) pairwise PC scatterplot
 #' panels are written to disk for each analyzed trait block.
 #'
+#' @references
+#' Jolliffe, I. T. & Cadima, J. (2016). Principal component analysis: a
+#' review and recent developments. *Philosophical Transactions of the Royal
+#' Society A* 374: 20150202. \doi{10.1098/rsta.2015.0202}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_boxplots()]

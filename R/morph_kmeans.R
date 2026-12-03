@@ -155,6 +155,15 @@
 #' (when applicable) elbow plots, are written to disk for each analyzed trait
 #' block.
 #'
+#' @references
+#' Hartigan, J. A. & Wong, M. A. (1979). Algorithm AS 136: a K-means
+#' clustering algorithm. *Applied Statistics* 28: 100-108.
+#' \doi{10.2307/2346830}
+#'
+#' Tibshirani, R., Walther, G. & Hastie, T. (2001). Estimating the number of
+#' clusters in a data set via the gap statistic. *Journal of the Royal
+#' Statistical Society B* 63: 411-423. \doi{10.1111/1467-9868.00293}
+#'
 #' @seealso
 #' [morph_matrix_setting()],
 #' [morph_pca()],

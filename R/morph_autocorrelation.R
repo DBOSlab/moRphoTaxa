@@ -126,6 +126,10 @@
 #' The function is also called for its side effects: charts and the summary
 #' table are written to \code{output_dir}.
 #'
+#' @references
+#' Legendre, P. & Legendre, L. (2012). *Numerical Ecology*. 3rd English ed.
+#' Elsevier, Amsterdam.
+#'
 #' @seealso
 #' [morph_matrix_setting()], [geo_matrix_setting()],
 #' [geo_morph_mantel()]

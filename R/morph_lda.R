@@ -18,6 +18,12 @@
 #' permutation test, and the cross-validated posterior probability of every
 #' specimen.
 #'
+#' `morph_lda()` answers the question *can a specimen be assigned to the
+#' right taxon from its traits?* It always uses all traits of the block. To
+#' test whether taxa differ and which pairs differ, use [morph_cva()]; to
+#' reduce many traits to a few principal components first, or to find groups
+#' without using the taxa, use [morph_dapc()].
+#'
 #' @details
 #' `analysis_data` must come from [morph_matrix_setting()]; trait blocks are
 #' read from its `"base_cols"` attribute. The groups discriminated are those
@@ -61,13 +67,23 @@
 #' **Posterior probabilities.** Specimens that are misclassified, or whose
 #' largest cross-validated posterior is below 0.90, are flagged `uncertain`;
 #' the full table is saved so any other threshold can be applied afterwards.
+#' A membership plot shows these cross-validated posteriors as one stacked
+#' bar per specimen, with one panel per group, so specimens of doubtful
+#' identity stand out.
+#'
+#' **Many traits, few specimens.** When the number of traits approaches the
+#' number of specimens, the pooled covariance is poorly estimated and the
+#' LDA overfits; a warning suggests [morph_dapc()] with
+#' `dapc_use_taxon = TRUE`, which reduces the traits to principal components
+#' chosen by cross-validation before the discriminant step.
 #'
 #' **Complete-case check.** If some specimens had values imputed, the
 #' cross-validation is also run on complete cases only (`n_cc`, `acc_cv_cc`,
 #' `bal_acc_cv_cc`) to show whether imputation affects the result.
 #'
 #' Output files go to a date-specific directory inside `Figs.LDA`: scores,
-#' loadings and (with `lda_cv`) permutation-null plots, spreadsheets of scores
+#' loadings and (with `lda_cv`) membership (`LDA_membership_*`) and
+#' permutation-null plots, spreadsheets of scores
 #' (`LDA_scores_*`), loadings (`LDA_loadings_*`) and cross-validation results
 #' (`LDA_cv_*`, sheets `Summary`, `Confusion`, `Posteriors`), and a combined
 #' `LDA_summary.xlsx`.
@@ -97,9 +113,17 @@
 #' posterior table and the permutation null, e.g.
 #' `attr(out, "details")[["veg"]]$posteriors`.
 #'
+#' @references
+#' Fisher, R. A. (1936). The use of multiple measurements in taxonomic
+#' problems. *Annals of Eugenics* 7: 179-188.
+#' \doi{10.1111/j.1469-1809.1936.tb02137.x}
+#'
+#' Venables, W. N. & Ripley, B. D. (2002). *Modern Applied Statistics with
+#' S*. 4th ed. Springer, New York.
+#'
 #' @seealso
-#' [morph_matrix_setting()], [morph_pca()], [morph_kmeans()], [morph_nmm()],
-#' [morph_anova()], [morph_kruskal()]
+#' [morph_cva()], [morph_dapc()], [morph_matrix_setting()], [morph_pca()],
+#' [morph_kmeans()], [morph_nmm()], [morph_anova()], [morph_kruskal()]
 #'
 #' @examples
 #' \dontrun{
@@ -623,6 +647,71 @@ cv_performance <- function(g, pred) {
   )
 }
 
+# ---- Helper: membership (assignment probability) plot ------------------------
+
+# Stacked bar plot with one bar per specimen showing its probability of
+# belonging to each group, with one panel per observed taxon.
+#   post:     numeric matrix, one row per specimen (row names = IDs), one
+#             column per group; rows that are all NA are dropped.
+#   panel:    character vector, the taxon of each specimen (panels).
+#   colors:   named colour vector for the columns of `post`.
+#   fill_lab: legend title.
+membership_plot <- function(post, panel, colors, title, subtitle = NULL,
+                             fill_lab = "taxon") {
+
+  post <- as.matrix(post)
+  keep <- rowSums(!is.na(post)) > 0
+  post <- post[keep, , drop = FALSE]
+  panel <- as.character(panel)[keep]
+  ids <- rownames(post)
+  classes <- colnames(post)
+
+  # order specimens within each panel by their highest-probability group
+  best <- classes[max.col(replace(post, is.na(post), 0), ties.method = "first")]
+  best_p <- apply(post, 1, max, na.rm = TRUE)
+  ord <- order(panel, match(best, classes), -best_p, method = "radix")
+
+  long <- data.frame(
+    id = rep(ids, times = length(classes)),
+    panel = rep(panel, times = length(classes)),
+    assigned = rep(classes, each = length(ids)),
+    probability = as.vector(post),
+    stringsAsFactors = FALSE
+  )
+  long$id <- factor(long$id, levels = ids[ord])
+  long$assigned <- factor(long$assigned, levels = rev(classes))
+
+  ggplot2::ggplot(
+    long,
+    ggplot2::aes(
+      x = .data[["id"]], y = .data[["probability"]],
+      fill = .data[["assigned"]]
+    )
+  ) +
+    ggplot2::geom_col(width = 1) +
+    ggplot2::scale_fill_manual(values = colors, breaks = classes) +
+    ggplot2::scale_y_continuous(expand = c(0, 0)) +
+    ggplot2::facet_grid(
+      cols = ggplot2::vars(.data[["panel"]]),
+      scales = "free_x", space = "free_x"
+    ) +
+    ggplot2::labs(
+      x = "Specimens", y = "Membership probability",
+      fill = fill_lab, title = title, subtitle = subtitle
+    ) +
+    ggplot2::theme_bw() +
+    ggplot2::theme(
+      axis.text.x = ggplot2::element_blank(),
+      axis.ticks.x = ggplot2::element_blank(),
+      panel.spacing = grid::unit(0.5, "lines"),
+      strip.text = ggplot2::element_text(face = "italic", size = 8),
+      legend.text = ggplot2::element_text(
+        face = if (fill_lab == "taxon") "italic" else "plain"
+      ),
+      panel.grid = ggplot2::element_blank()
+    )
+}
+
 # ---- Helper: LDA for one trait block --------------------------------------------
 
 run_lda_block <- function(block_name, block_columns) {
@@ -696,7 +785,9 @@ run_lda_block <- function(block_name, block_columns) {
       "Block '", block_name, "': number of traits (", ncol(trait_scaled),
       ") is close to or larger than the number of specimens (",
       nrow(trait_scaled), "). Resubstitution accuracy is uninformative and ",
-      "cross-validated results may be unstable."
+      "cross-validated results may be unstable. Consider ",
+      "morph_dapc(dapc_use_taxon = TRUE), which reduces the traits to ",
+      "principal components before the discriminant step."
     )
   }
 
@@ -957,6 +1048,24 @@ run_lda_block <- function(block_name, block_columns) {
       post_df$uncertain[is.na(post_df$uncertain)] <- TRUE
 
       rownames(post_df) <- NULL
+
+      # ---- Membership plot (cross-validated posteriors) ---------------------------
+      p_member <- membership_plot(
+        cv_obs$post, panel = as.character(grp), colors = color_vector,
+        title = paste0("LDA membership probabilities - ", block_name),
+        subtitle = paste0(
+          "Cross-validated (", cv_scheme, ") posterior probabilities; ",
+          "panels = observed ", group_name
+        ),
+        fill_lab = group_name
+      )
+
+      save_outputs(
+        paste0("LDA_membership_", fname_suffix),
+        p_member,
+        base_height = 5,
+        base_aspect_ratio = 2
+      )
 
       n_misclassified <- sum(!post_df$correct, na.rm = TRUE)
       n_uncertain <- sum(post_df$uncertain)

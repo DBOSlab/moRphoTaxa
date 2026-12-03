@@ -198,6 +198,14 @@ morph_kruskal(
 }
 
 }
+\references{
+Dunn, O. J. (1964). Multiple comparisons using rank sums. \emph{Technometrics}
+6: 241-252. \doi{10.2307/1266041}
+
+Kruskal, W. H. & Wallis, W. A. (1952). Use of ranks in one-criterion
+variance analysis. \emph{Journal of the American Statistical Association} 47:
+583-621. \doi{10.1080/01621459.1952.10483441}
+}
 \seealso{
 \code{\link[=morph_matrix_setting]{morph_matrix_setting()}},
 \code{\link[=morph_pca]{morph_pca()}},

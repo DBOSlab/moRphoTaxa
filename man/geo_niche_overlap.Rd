@@ -229,6 +229,20 @@ nic <- geo_niche_overlap(geo, iterations = 100, save = FALSE)
 }
 
 }
+\references{
+Broennimann, O. et al. (2012). Measuring ecological niche overlap from
+occurrence and spatial environmental data. \emph{Global Ecology and
+Biogeography} 21: 481-497. \doi{10.1111/j.1466-8238.2011.00698.x}
+
+Di Cola, V. et al. (2017). ecospat: an R package to support spatial
+analyses and modeling of species niches and distributions. \emph{Ecography} 40:
+774-787. \doi{10.1111/ecog.02671}
+
+Warren, D. L., Glor, R. E. & Turelli, M. (2008). Environmental niche
+equivalency versus conservatism: quantitative approaches to niche
+evolution. \emph{Evolution} 62: 2868-2883.
+\doi{10.1111/j.1558-5646.2008.00482.x}
+}
 \seealso{
 \code{\link[=geo_matrix_setting]{geo_matrix_setting()}}, \code{\link[=geo_enm]{geo_enm()}}, \code{\link[=geo_bioclim_maps]{geo_bioclim_maps()}}
 }
